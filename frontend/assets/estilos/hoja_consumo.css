@@ -1,0 +1,254 @@
+.hoja-papel {
+    position: relative;
+    overflow: hidden;
+    background-color: #ffffff;
+}
+
+/* Marca de agua con el logo de la clínica al fondo */
+.hoja-papel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: url("../img/logo.jpeg");
+    background-repeat: no-repeat;
+    background-position: center 58%;
+    background-size: 340px auto;
+    opacity: 0.11;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.hoja-papel > * {
+    position: relative;
+    z-index: 1;
+}
+
+.hoja-encabezado-clinica {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 2px solid #e2e8f0;
+}
+
+.hoja-clinica-marca {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.hoja-clinica-logo {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    border-radius: 50%;
+}
+
+.hoja-clinica-nombre {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.hoja-clinica-sub {
+    margin: 2px 0 0;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #ea580c;
+    font-weight: 600;
+}
+
+.hoja-titulo-doc {
+    text-align: right;
+}
+
+.hoja-titulo-doc h2 {
+    margin: 0;
+    font-size: 20px;
+    color: #1e293b;
+}
+
+.hoja-btn-volver {
+    display: inline-block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #2563eb;
+    text-decoration: none;
+}
+
+.hoja-btn-volver:hover {
+    text-decoration: underline;
+}
+
+.hoja-grid-paciente {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.hoja-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.hoja-campo label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.hoja-campo input {
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+    background-color: rgba(255, 255, 255, 0.9);
+}
+
+.hoja-campo input[readonly] {
+    background-color: rgba(248, 250, 252, 0.92);
+}
+
+.hoja-fila-buscar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 20px;
+}
+
+.hoja-fila-agregar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: end;
+    margin-bottom: 18px;
+}
+
+.hoja-tabla {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 18px;
+    font-size: 14px;
+    background-color: rgba(255, 255, 255, 0.82);
+}
+
+.hoja-tabla th,
+.hoja-tabla td {
+    border: 1px solid #cbd5e1;
+    padding: 10px;
+    text-align: left;
+}
+
+.hoja-tabla th {
+    background-color: rgba(241, 245, 249, 0.95);
+    font-weight: 600;
+}
+
+.hoja-btn {
+    padding: 9px 15px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 500;
+    font-size: 14px;
+}
+
+.hoja-btn-primario {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+.hoja-btn-exito {
+    background-color: #16a34a;
+    color: #ffffff;
+}
+
+.hoja-btn-quitar {
+    background-color: #dc2626;
+    color: #ffffff;
+    padding: 5px 10px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.hoja-pie {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 8px;
+}
+
+.hoja-estado {
+    font-size: 14px;
+    padding-bottom: 8px;
+}
+
+.hoja-cama-fecha {
+    display: flex;
+    gap: 8px;
+}
+
+.hoja-input-cama {
+    width: 45%;
+}
+
+.hoja-input-fecha {
+    width: 55%;
+}
+
+.hoja-campo-crecer {
+    flex: 1;
+    min-width: 180px;
+}
+
+.hoja-campo-obs {
+    flex: 1;
+    min-width: 150px;
+}
+
+.hoja-input-cantidad {
+    width: 90px;
+}
+
+.hoja-input-precio {
+    width: 120px;
+}
+
+@media (max-width: 700px) {
+    .hoja-grid-paciente {
+        grid-template-columns: 1fr;
+    }
+
+    .hoja-titulo-doc {
+        text-align: left;
+    }
+}
+
+@media print {
+    .hoja-btn-volver,
+    .hoja-fila-buscar,
+    .hoja-fila-agregar,
+    .hoja-btn-quitar,
+    #btnGenerarCuenta,
+    th:last-child,
+    td:last-child {
+        display: none;
+    }
+
+    .hoja-papel::before {
+        opacity: 0.14;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

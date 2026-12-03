@@ -2,224 +2,233 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
 }
 
 body, html {
     width: 100%;
     min-height: 100vh;
-    background-color: #f8fafc;
-    overflow-x: hidden; /* Evita scrolls horizontales no deseados */
+    background-color: #f4f7fa;
+    color: #0f172a;
 }
 
-/* Contenedor principal dividido en dos mitades (Split Screen) */
-.page-container {
-    width: 100vw;
-    min-height: 100vh;
+.login-layout {
     display: flex;
-    flex-direction: row;
-}
-
-/* Lado izquierdo con imagen de fondo institucional */
-.left-side {
-    flex: 1.2;
     min-height: 100vh;
-    background: linear-gradient(135deg, rgba(15, 23, 42, 0.75), rgba(2, 132, 199, 0.65)), 
-                url('../img/fondo.jpg'); 
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    display: flex;
-    align-items: flex-end;
-    padding: 60px;
+    width: 100%;
 }
 
-.brand-overlay {
+/* Panel izquierdo con logo grande centrado */
+.login-brand-panel {
+    flex: 1;
+    min-height: 100vh;
+    background: linear-gradient(160deg, #0b2545 0%, #134074 55%, #1d5b8c 100%);
     color: #ffffff;
-    max-width: 480px;
+    padding: 40px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
 }
 
-.brand-badge {
+.login-brand-panel::before {
+    content: "";
+    position: absolute;
+    width: 420px;
+    height: 420px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.05);
+    top: -120px;
+    right: -120px;
+    pointer-events: none;
+}
+
+.brand-hero-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    position: relative;
+    z-index: 1;
+}
+
+.brand-hero-logo-wrap {
+    width: 195px;
+    height: 195px;
+    border-radius: 50%;
+    background: #ffffff;
+    padding: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 18px 40px rgba(4, 15, 32, 0.35);
+    margin-bottom: 24px;
+}
+
+.brand-hero-logo {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.brand-tag {
     display: inline-block;
     background-color: #0284c7;
     color: #ffffff;
-    padding: 4px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-    margin-bottom: 16px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    padding: 5px 12px;
+    border-radius: 6px;
+    margin-bottom: 14px;
 }
 
-.brand-overlay h2 {
-    font-family: 'Poppins', sans-serif;
-    font-size: 32px;
-    font-weight: 600;
-    line-height: 1.2;
+.brand-hero-title {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    font-size: 33px;
+    font-weight: 700;
+    line-height: 1.18;
+    max-width: 440px;
     margin-bottom: 12px;
 }
 
-.brand-overlay p {
-    font-size: 15px;
-    color: #e2e8f0;
-    line-height: 1.5;
+.brand-hero-sub {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #dbeafe;
+    max-width: 390px;
 }
 
-/* Lado derecho con la tarjeta de inicio de sesión */
-.right-side {
+/* Panel derecho con formulario alargado */
+.login-form-panel {
     flex: 1;
     min-height: 100vh;
-    background: #f8fafc;
+    background-color: #f8fafc;
     display: flex;
-    justify-content: center;
     align-items: center;
-    padding: 40px;
+    justify-content: center;
+    padding: 36px 28px;
 }
 
 .login-card {
-    background-color: #ffffff;
-    padding: 40px;
     width: 100%;
-    max-width: 420px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.04);
-    display: flex;
-    flex-direction: column;
-    border-radius: 16px;
+    max-width: 470px;
+    background: #ffffff;
     border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 44px 38px;
+    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.06);
 }
 
-.login-header {
+.login-card h1 {
+    font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+    color: #0f172a;
+    margin-bottom: 8px;
+}
+
+.login-card .subtitle {
+    font-size: 14px;
+    color: #64748b;
     margin-bottom: 28px;
 }
 
-.login-card h2 {
-    font-family: 'Poppins', sans-serif;
-    font-size: 24px;
-    color: #0f172a;
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 22px;
+}
+
+.form-group label {
+    font-size: 13.5px;
     font-weight: 600;
-    margin-bottom: 6px;
-}
-
-.login-header p {
-    font-size: 13px;
-    color: #64748b;
-}
-
-/* Grupos de input */
-.input-group {
-    width: 100%;
-    margin-bottom: 18px;
-    text-align: left;
-}
-
-.input-group label {
-    display: block;
-    margin-bottom: 6px;
-    font-weight: 600;
+    letter-spacing: 0.1px;
     color: #334155;
-    font-size: 13px;
 }
 
-.input-group input {
+.form-group input {
     width: 100%;
-    padding: 12px 14px;
+    padding: 13px 15px;
     border: 1px solid #cbd5e1;
-    box-sizing: border-box;
-    font-size: 14px;
-    color: #1e293b;
+    border-radius: 10px;
+    font-size: 14.5px;
+    color: #0f172a;
     background-color: #ffffff;
-    border-radius: 8px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-group input:focus {
     outline: none;
-    transition: all 0.2s ease;
-}
-
-.input-group input:focus {
     border-color: #0284c7;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
 }
 
-/* Botón de Acceso */
+.alert-error {
+    background-color: #fee2e2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 13px;
+    padding: 11px 14px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+
 .btn-login {
     width: 100%;
-    padding: 12px;
-    background: #0284c7;
-    color: #ffffff;
+    padding: 14px 18px;
     border: none;
-    font-family: 'Poppins', sans-serif;
+    border-radius: 10px;
+    background-color: #0284c7;
+    color: #ffffff;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 14.5px;
     font-weight: 600;
-    font-size: 14px;
+    letter-spacing: 0.2px;
     cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.15s ease;
     margin-top: 8px;
-    margin-bottom: 20px;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(2, 132, 199, 0.2);
-    transition: background 0.2s, transform 0.1s;
 }
 
 .btn-login:hover {
-    background: #0369a1;
+    background-color: #0369a1;
 }
 
 .btn-login:active {
     transform: translateY(1px);
 }
 
-/* Enlace inferior */
-.footer-link {
-    text-align: center;
-    width: 100%;
-}
-
-.footer-link a {
-    color: #64748b;
-    text-decoration: none;
-    font-size: 12px;
-    font-weight: 500;
-    transition: color 0.2s;
-}
-
-.footer-link a:hover {
-    color: #0284c7;
-    text-decoration: underline;
-}
-
-/* ==========================================
-   REGLAS RESPONSIVAS (MEDIA QUERIES)
-   ========================================== */
-
-/* Pantallas medianas y celulares (<= 768px) */
-@media (max-width: 768px) {
-    .page-container {
+@media (max-width: 900px) {
+    .login-layout {
         flex-direction: column;
-        min-height: 100vh;
     }
 
-    /* Ocultamos la columna izquierda independiente */
-    .left-side {
-        display: none;
+    .login-brand-panel,
+    .login-form-panel {
+        min-height: auto;
     }
 
-    /* Asignamos la imagen institucional como fondo del contenedor derecho en móvil */
-    .right-side {
-        width: 100%;
-        min-height: 100vh;
-        padding: 24px 16px;
-        background: linear-gradient(135deg, rgba(15, 23, 42, 0.7), rgba(2, 132, 199, 0.6)), 
-                    url('../img/fondo.jpg');
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
+    .login-brand-panel {
+        padding: 36px 20px;
     }
 
-    /* La tarjeta del formulario recibe una ligera opacidad limpia para contrastar contra el fondo */
+    .brand-hero-logo-wrap {
+        width: 145px;
+        height: 145px;
+    }
+
+    .brand-hero-title {
+        font-size: 24px;
+    }
+
     .login-card {
-        max-width: 400px;
         padding: 32px 24px;
-        background-color: rgba(255, 255, 255, 0.95);
-        border-radius: 16px;
-        box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        backdrop-filter: blur(8px);
     }
 }

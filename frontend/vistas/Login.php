@@ -1,56 +1,69 @@
+<?php
+session_start();
+
+$error = '';
+$usuarioValor = '';
+
+// Si ya tienes tu lógica de autenticación o conexión, colócala aquí arriba
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $usuarioValor = trim($_POST['usuario'] ?? '');
+    $passwordValor = $_POST['password'] ?? '';
+
+    if ($usuarioValor === '' || $passwordValor === '') {
+        $error = 'Por favor ingresa tu usuario y contraseña.';
+    } else {
+        // Aquí conectas tu validación real contra la base de datos o sesión
+        $error = 'Credenciales no verificadas en entorno de prueba.';
+    }
+}
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Iniciar sesión - Clínica Emanuel</title>
-    <!-- Google Fonts -->
+    <title>Iniciar Sesión - Clínica Emanuel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Archivo de estilos externo corregido -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/estilos/login.css">
 </head>
 <body>
-
-    <div class="page-container">
-    
-        <!-- Lado Izquierdo: Imagen Institucional / Fondo -->
-        <div class="left-side">
-            <div class="brand-overlay">
-                <div class="brand-badge">ClinicWeb</div>
-                <p>Gestión eficiente de inventarios y almacén </p>
-            </div>
-        </div>
-
-        <!-- Lado Derecho: Formulario de Acceso -->
-        <div class="right-side">
-            <div class="login-card">
-                <div class="login-header">
-                    <h2>Bienvenido</h2>
+    <div class="login-layout">
+        <section class="login-brand-panel">
+            <div class="brand-hero-center">
+                <div class="brand-hero-logo-wrap">
+                    <img src="../assets/img/logo.jpeg" alt="Logo Clínica Emanuel" class="brand-hero-logo">
                 </div>
-                
-                <!-- Acción del formulario corregida -->
-                <form action="../../backend/controller/validar_login.php" method="POST">
-                    <div class="input-group">
-                        <label for="correo">Usuario</label>
-                        <input type="text" id="correo" name="correo" placeholder="Admi@gmail.com" required>
+                <span class="brand-tag">CLINICWEB</span>
+                <h2 class="brand-hero-title">Gestión eficiente de inventarios y almacén</h2>
+            </div>
+        </section>
+
+        <main class="login-form-panel">
+            <div class="login-card">
+                <h1>Bienvenido</h1>
+               
+
+                <?php if ($error !== ''): ?>
+                    <div class="alert-error"><?= htmlspecialchars($error) ?></div>
+                <?php endif; ?>
+
+                <form method="POST" action="">
+                    <div class="form-group">
+                        <label for="usuario">Usuario</label>
+                        <input type="text" id="usuario" name="usuario" value="<?= htmlspecialchars($usuarioValor) ?>" required>
                     </div>
 
-                    <div class="input-group">
+                    <div class="form-group">
                         <label for="password">Contraseña</label>
-                        <input type="password" id="password" name="password" placeholder="••••••••" required>
+                        <input type="password" id="password" name="password" required>
                     </div>
 
                     <button type="submit" class="btn-login">Acceder al Sistema</button>
                 </form>
-
-         
-                </div>
             </div>
-        </div>
-
+        </main>
     </div>
-
 </body>
 </html>
