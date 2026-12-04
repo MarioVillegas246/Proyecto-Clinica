@@ -1,109 +1,135 @@
 <?php
-// Incluir conexión a PostgreSQL
-require_once "../../backend/config/conexionposgres.php";
-
-$mensaje = "";
-$error = "";
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $codigo = trim($_POST['codigo_medicamento']);
-    $nombre = trim($_POST['nombre']);
-    $descripcion = trim($_POST['descripcion']);
-    $stock = trim($_POST['stock']);
-    $precio = trim($_POST['precio']);
-
-    // Validar que los campos obligatorios no estén vacíos
-    if (!empty($codigo) && !empty($nombre) && $stock !== '' && $precio !== '') {
-        try {
-            // Verificar si el código ya existe
-            $check = $conexion->prepare("SELECT COUNT(*) FROM medicamentos WHERE codigo_medicamento = ?");
-            $check->execute([$codigo]);
-            
-            if ($check->fetchColumn() > 0) {
-                // Alerta solicitada cuando el medicamento ya existe
-                $error = "medicamento ya existente porfavor revisa la informacion";
-            } else {
-                // Insertar el nuevo medicamento
-                $sql = "INSERT INTO medicamentos (codigo_medicamento, nombre, descripcion, stock, precio) VALUES (?, ?, ?, ?, ?)";
-                $stmt = $conexion->prepare($sql);
-                $stmt->execute([$codigo, $nombre, $descripcion, $stock, $precio]);
-
-                // Redirigir al inventario después de guardar exitosamente
-                header("Location: inventario.php");
-                exit();
-            }
-        } catch (PDOException $e) {
-            $error = "Error al registrar el medicamento: " . $e->getMessage();
-        }
-    } else {
-        $error = "Por favor, completa todos los campos obligatorios.";
-    }
-}
+session_start();
+$rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrar Nuevo Medicamento - Clínica Emanuel</title>
+    <title>Registrar Medicamentos - Clínica Emanuel</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Vinculamos el archivo de estilos externo -->
-    <link rel="stylesheet" href="../assets/estilos/registro.css">
+    <!-- Hojas de Estilo -->
+    <link rel="stylesheet" href="../assets/estilos/style.css">
+    <link rel="stylesheet" href="../assets/estilos/inventario.css">
+    <!-- Si tienes un archivo especifico registro.css, puedes descomentar la siguiente línea: -->
+    <!-- <link rel="stylesheet" href="../assets/estilos/registro.css"> -->
 </head>
-<body>
 
-    <div class="contenedor">
+<body class="app-layout">
 
-        <div class="encabezado-pagina">
-            <a class="regresar" href="principal.index.php">← Regresar</a>
-            <h1>Registrar Medicamentos</h1>
-            <p class="subtitulo">Ingresa los detalles del medicamento para incorporarlo al almacén.</p>
-        </div>
+    <!-- MENÚ LATERAL ESTÁTICO -->
+    <?php include 'sidebar.php'; ?>
 
-        <?php if (!empty($error)): ?>
-            <div class="alerta-error">
-                <span>⚠️</span> <?= htmlspecialchars($error) ?>
+    <!-- CONTENEDOR PRINCIPAL A LA DERECHA -->
+    <div class="main-content-wrapper">
+
+        <!-- Barra Superior -->
+        <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
+            <div class="top-actions">
+                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
+                    <a href="Registro_usuario.php" class="btn-admin">
+                        <span>➕ Añadir Usuario</span>
+                    </a>
+                <?php endif; ?>
+
+                <span class="role-badge">👤 <?= $rolActual ?></span>
             </div>
-        <?php endif; ?>
+        </header>
 
-        <form action="registro.php" method="POST" class="form-registro">
-            <div class="form-grupo">
-                <label class="form-label">Código del Medicamento</label>
-                <input type="text" name="codigo_medicamento" placeholder="Ej. MED-005" class="form-input" required>
-            </div>
+        <!-- Área de Trabajo con el Formato Institucional -->
+        <main class="dashboard-workspace" style="padding-top: 10px;">
 
-            <div class="form-grupo">
-                <label class="form-label">Nombre del Medicamento</label>
-                <input type="text" name="nombre" placeholder="Ej. Paracetamol 500mg" class="form-input" required>
-            </div>
+            <div class="contenedor hoja-papel" style="max-width: 800px; margin: 0 auto;">
 
-            <div class="form-grupo">
-                <label class="form-label">Descripción</label>
-                <textarea name="descripcion" placeholder="Detalles, concentración o usos del medicamento..." rows="3" class="form-textarea"></textarea>
-            </div>
+                <!-- Encabezado Institucional (Idéntico a Hoja de Consumo e Inventario) -->
+                <div class="hoja-encabezado-clinica">
+                    <div class="hoja-clinica-marca">
+                        <img src="../assets/img/logo.jpeg" alt="Logo Clínica Emanuel" class="hoja-clinica-logo">
+                        <div>
+                            <h1 class="hoja-clinica-nombre">CLÍNICA EMANUEL</h1>
+                            <p class="hoja-clinica-sub">ESPECIALIDADES MÉDICAS</p>
+                        </div>
+                    </div>
 
-            <div class="form-row">
-                <div class="form-grupo">
-                    <label class="form-label">Stock (Cantidad inicial)</label>
-                    <input type="number" name="stock" placeholder="0" min="0" class="form-input" required>
+                    <div class="hoja-titulo-doc">
+                        <h2>Registrar Medicamentos</h2>
+                    </div>
                 </div>
 
-                <div class="form-grupo">
-                    <label class="form-label">Precio ($)</label>
-                    <input type="number" step="0.01" name="precio" placeholder="0.00" min="0" class="form-input" required>
-                </div>
+                <p style="color: #64748b; margin-bottom: 24px; font-size: 14px;">Ingresa los detalles del medicamento para incorporarlo al almacén.</p>
+
+                <!-- Formulario de Registro -->
+                <form action="../../backend/controllers/guardar_medicamento.php" method="POST">
+                    
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento</label>
+                        <input type="text" id="codigo_medicamento" name="codigo_medicamento" placeholder="Ej. MED-005" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="nombre" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Nombre del Medicamento</label>
+                        <input type="text" id="nombre" name="nombre" placeholder="Ej. Paracetamol 500mg" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="descripcion" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Descripción</label>
+                        <textarea id="descripcion" name="descripcion" placeholder="Detalles, concentración o usos del medicamento..." rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9); resize: vertical;"></textarea>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
+                        <div class="hoja-campo">
+                            <label for="stock" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Stock (Cantidad inicial)</label>
+                            <input type="number" id="stock" name="stock" placeholder="0" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                        </div>
+                        <div class="hoja-campo">
+                            <label for="precio" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Precio ($)</label>
+                            <input type="number" id="precio" name="precio" placeholder="0.00" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-buscar" style="width: 100%; padding: 12px; font-size: 15px; border-radius: 8px; background-color: #0284c7; color: #ffffff; border: none; cursor: pointer; font-weight: 600;">
+                        Guardar Medicamento
+                    </button>
+
+                </form>
+
             </div>
 
-            <div class="form-acciones">
-                <button type="submit" class="form-btn-submit">Guardar Medicamento</button>
-            </div>
-        </form>
-
+        </main>
     </div>
 
+    <!-- Script de despliegue del menú lateral -->
+    <script>
+        const dropdowns = document.querySelectorAll('.dropdown-toggle');
+        dropdowns.forEach(dropdown => {
+            dropdown.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const content = this.nextElementSibling;
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                } else {
+                    content.style.maxHeight = content.scrollHeight + "px";
+                }
+            });
+        });
+
+        const btnMenuMovil = document.getElementById('btnMenuMovil');
+        const sidebarNav = document.getElementById('sidebarNav');
+        const sidebarFooter = document.getElementById('sidebarFooter');
+        if (btnMenuMovil && sidebarNav && sidebarFooter) {
+            btnMenuMovil.addEventListener('click', () => {
+                sidebarNav.classList.toggle('active');
+                sidebarFooter.classList.toggle('active');
+            });
+        }
+    </script>
+
 </body>
+
 </html>

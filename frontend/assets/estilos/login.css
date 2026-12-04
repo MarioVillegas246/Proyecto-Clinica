@@ -232,3 +232,30 @@ body, html {
         padding: 32px 24px;
     }
 }
+
+  /* Estilo para acomodar el botón del ojito dentro del input de contraseña */
+        .password-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        .password-container input {
+            width: 100%;
+            padding-right: 45px; /* Espacio para que el texto no quede debajo del botón */
+        }
+        .btn-toggle-password {
+            position: absolute;
+            right: 12px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            color: #666;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-toggle-password:hover {
+            color: #000;
+        }

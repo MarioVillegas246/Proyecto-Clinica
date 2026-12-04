@@ -1,87 +1,130 @@
 <?php
+// Incluir conexión a PostgreSQL
 require_once "../../backend/config/conexionposgres.php";
 
+session_start();
+$rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
+
+// Obtener el código del medicamento a editar
 $codigo = $_GET['codigo'] ?? '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $codigo_nuevo = $_POST['codigo_medicamento'];
-    $nombre = $_POST['nombre'];
-    $descripcion = $_POST['descripcion'];
-    $stock = $_POST['stock'];
-    $precio = $_POST['precio'];
-    $codigo_antiguo = $_POST['codigo_antiguo'];
+try {
+    $sql = "SELECT * FROM medicamentos WHERE codigo_medicamento = ?";
+    $stmt = $conexion->prepare($sql);
+    $stmt->execute([$codigo]);
+    $medicamento = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    try {
-        $sql = "UPDATE medicamentos SET codigo_medicamento = ?, nombre = ?, descripcion = ?, stock = ?, precio = ? WHERE codigo_medicamento = ?";
-        $stmt = $conexion->prepare($sql);
-        $stmt->execute([$codigo_nuevo, $nombre, $descripcion, $stock, $precio, $codigo_antiguo]);
-
+    if (!$medicamento) {
         header("Location: inventario.php");
         exit();
-    } catch (PDOException $e) {
-        $error = "Error al actualizar: " . $e->getMessage();
     }
-} else {
-    try {
-        $stmt = $conexion->prepare("SELECT * FROM medicamentos WHERE codigo_medicamento = ?");
-        $stmt->execute([$codigo]);
-        $medicamento = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$medicamento) {
-            header("Location: inventario.php");
-            exit();
-        }
-    } catch (PDOException $e) {
-        die("Error: " . $e->getMessage());
-    }
+} catch (PDOException $e) {
+    die("Error al consultar el medicamento: " . $e->getMessage());
 }
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
-    <title>Editar Medicamento</title>
-    <style>
-        body { font-family: Arial, sans-serif; background-color: #f2f2f2; padding: 30px; }
-        .contenedor { max-width: 600px; margin: auto; background-color: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
-        h1 { color: #333; text-align: center; }
-        label { display: block; margin-top: 15px; font-weight: bold; }
-        input, textarea { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
-        button { background-color: #007bff; color: white; border: none; padding: 10px 15px; margin-top: 20px; cursor: pointer; border-radius: 4px; width: 100%; font-size: 16px; }
-        button:hover { background-color: #0056b3; }
-        .regresar { display: inline-block; margin-bottom: 10px; color: #007bff; text-decoration: none; }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar Medicamento - Clínica Emanuel</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <!-- Hojas de Estilo -->
+    <link rel="stylesheet" href="../assets/estilos/style.css">
+    <link rel="stylesheet" href="../assets/estilos/inventario.css">
 </head>
-<body>
-    <div class="contenedor">
-        <a class="regresar" href="inventario.php">&larr; Regresar</a>
-        <h1>Editar Medicamento</h1>
 
-        <?php if (isset($error)): ?>
-            <p style="color: red;"><?= $error ?></p>
-        <?php endif; ?>
+<body class="app-layout">
 
-        <form action="editar.php" method="POST">
-            <input type="hidden" name="codigo_antiguo" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>">
+    <!-- LLAMAMOS AL MENÚ LATERAL ESTÁTICO MEDIANTE INCLUDE -->
+    <?php include 'sidebar.php'; ?>
 
-            <label>Código del Medicamento:</label>
-            <input type="text" name="codigo_medicamento" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>" required>
+    <!-- CONTENEDOR PRINCIPAL A LA DERECHA -->
+    <div class="main-content-wrapper">
 
-            <label>Nombre:</label>
-            <input type="text" name="nombre" value="<?= htmlspecialchars($medicamento['nombre']) ?>" required>
+        <!-- Barra Superior -->
+        <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
+            <div class="top-actions">
+                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
+                    <a href="Registro_usuario.php" class="btn-admin">
+                        <span>➕ Añadir Usuario</span>
+                    </a>
+                <?php endif; ?>
 
-            <label>Descripción:</label>
-            <textarea name="descripcion"><?= htmlspecialchars($medicamento['descripcion']) ?></textarea>
+                <span class="role-badge">👤 <?= $rolActual ?></span>
+            </div>
+        </header>
 
-            <label>Stock:</label>
-            <input type="number" name="stock" value="<?= htmlspecialchars($medicamento['stock']) ?>" required>
+        <!-- Área de Trabajo con el Formato Institucional -->
+        <main class="dashboard-workspace" style="padding-top: 10px;">
 
-            <label>Precio:</label>
-            <input type="number" step="0.01" name="precio" value="<?= htmlspecialchars($medicamento['precio']) ?>" required>
+            <div class="contenedor hoja-papel" style="max-width: 800px; margin: 0 auto;">
 
-            <button type="submit">Guardar Cambios</button>
-        </form>
+                <!-- Encabezado Institucional -->
+                <div class="hoja-encabezado-clinica">
+                    <div class="hoja-clinica-marca">
+                        <img src="../assets/img/logo.jpeg" alt="Logo Clínica Emanuel" class="hoja-clinica-logo">
+                        <div>
+                            <h1 class="hoja-clinica-nombre">CLÍNICA EMANUEL</h1>
+                            <p class="hoja-clinica-sub">ESPECIALIDADES MÉDICAS</p>
+                        </div>
+                    </div>
+
+                    <div class="hoja-titulo-doc">
+                        <h2>Editar Medicamento</h2>
+                    </div>
+                </div>
+
+                <!-- Enlace de Regresar -->
+                <div style="margin-bottom: 20px;">
+                    <a href="inventario.php" class="regresar">← Regresar al inventario</a>
+                </div>
+
+                <!-- Formulario de Edición -->
+                <form action="../../backend/controllers/actualizar_medicamento.php" method="POST">
+                    
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento:</label>
+                        <input type="text" id="codigo_medicamento" name="codigo_medicamento" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>" readonly style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(248, 250, 252, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="nombre" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Nombre:</label>
+                        <input type="text" id="nombre" name="nombre" value="<?= htmlspecialchars($medicamento['nombre']) ?>" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="descripcion" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Descripción:</label>
+                        <textarea id="descripcion" name="descripcion" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9); resize: vertical;"><?= htmlspecialchars($medicamento['descripcion'] ?? '') ?></textarea>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
+                        <div class="hoja-campo">
+                            <label for="stock" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Stock:</label>
+                            <input type="number" id="stock" name="stock" value="<?= htmlspecialchars($medicamento['stock']) ?>" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                        </div>
+                        <div class="hoja-campo">
+                            <label for="precio" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Precio:</label>
+                            <input type="number" id="precio" name="precio" value="<?= htmlspecialchars($medicamento['precio']) ?>" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-buscar" style="width: 100%; padding: 12px; font-size: 15px; border-radius: 8px; background-color: #0284c7; color: #ffffff; border: none; cursor: pointer; font-weight: 600;">
+                        Guardar Cambios
+                    </button>
+
+                </form>
+
+            </div>
+
+        </main>
     </div>
+
 </body>
+
 </html>

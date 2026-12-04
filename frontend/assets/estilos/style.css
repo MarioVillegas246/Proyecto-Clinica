@@ -649,3 +649,46 @@ body, html {
         font-size: 19px;
     }
 }
+
+/* Estructura general de dos columnas (Menú fijo + Contenido) */
+body.app-layout {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    background-color: #f8fafc;
+    font-family: 'Inter', sans-serif;
+    color: #0f172a;
+    min-height: 100vh;
+}
+
+/* Barra lateral fija a la izquierda */
+aside.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 260px;
+    height: 100vh;
+    background-color: #070f1e; /* O el color oscuro que estés usando */
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    z-index: 1000;
+    overflow-y: auto;
+}
+
+/* Contenedor derecho que respeta el espacio del menú lateral */
+.main-content-wrapper {
+    margin-left: 260px; /* Deja exacto el espacio del ancho del menú */
+    width: calc(100% - 260px);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: #f8fafc;
+    box-sizing: border-box;
+}
+
+/* Área de trabajo interna */
+.dashboard-workspace {
+    padding: 32px;
+    flex: 1;
+}

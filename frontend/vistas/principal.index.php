@@ -1,11 +1,6 @@
 <?php
 session_start();
 
-if (!isset($_SESSION['usuario_id'])) {
-    header("Location: Login.php");
-    exit();
-}
-
 require_once "../../backend/config/conexionposgres.php";
 
 try {
@@ -35,107 +30,21 @@ $nombreUsuario = htmlspecialchars($_SESSION['nombre'] ?? 'Usuario');
 </head>
 <body class="app-layout">
 
-    <!-- BARRA LATERAL (SIDEBAR) -->
-    <aside class="sidebar">
-        <div class="sidebar-top">
-            <div class="brand-container">
-                <img src="../assets/img/logo.jpeg" alt="Clínica Emanuel" class="sidebar-logo">
-                <span class="brand-name">Clínica Emanuel</span>
-            </div>
-
-            <div class="mobile-user-bar">
-                <span class="role-badge">👤 <?= $rolActual ?></span>
-                <button type="button" id="btnMenuMovil" class="btn-user-hamburger" aria-label="Abrir menú">☰</button>
-            </div>
-
-            <div class="sidebar-section-label">Principal</div>
-
-            <nav class="sidebar-nav" id="sidebarNav">
-                <a href="principal.index.php" class="sidebar-home-link">
-                    <span>⊞</span>
-                    <span>Panel de control</span>
-                </a>
-
-                <!-- Módulo Inventario -->
-                <div class="nav-dropdown">
-                    <button type="button" class="dropdown-toggle">
-                        <span class="dropdown-toggle-left">
-                            <span>📦</span>
-                            <span>Inventario</span>
-                        </span>
-                        <span class="arrow">›</span>
-                    </button>
-                    <div class="dropdown-menu-content">
-                        <a href="inventario.php" class="nav-link">Almacén</a>
-                    </div>
-                </div>
-
-                <!-- Módulo Registro -->
-                <div class="nav-dropdown">
-                    <button type="button" class="dropdown-toggle">
-                        <span class="dropdown-toggle-left">
-                            <span>📋</span>
-                            <span>Registro</span>
-                        </span>
-                        <span class="arrow">›</span>
-                    </button>
-                    <div class="dropdown-menu-content">
-                        <a href="Registro.php" class="nav-link">Nuevo medicamento</a>
-                    </div>
-                </div>
-
-                <!-- Módulo Caja -->
-                <div class="nav-dropdown">
-                    <button type="button" class="dropdown-toggle">
-                        <span class="dropdown-toggle-left">
-                            <span>💰</span>
-                            <span>Caja</span>
-                        </span>
-                        <span class="arrow">›</span>
-                    </button>
-                    <div class="dropdown-menu-content">
-                        <a href="hoja_consumo.php" class="nav-link">Hoja de consumo</a>
-                    </div>
-                </div>
-            </nav>
-        </div>
-
-        <div class="sidebar-footer" id="sidebarFooter">
-            <div class="sidebar-note">
-                <span class="sidebar-note-icon">♡</span>
-                <p class="sidebar-note-title">Cuidamos cada detalle</p>
-                <p class="sidebar-note-text">Una atención organizada hace la diferencia.</p>
-            </div>
-
-            <a href="Login.php" class="sidebar-logout-link" onclick="return confirm('¿Estás seguro de cerrar sesión?');">
-                <span>↪</span>
-                <span>Cerrar sesión</span>
-            </a>
-        </div>
-    </aside>
+    <!-- MENÚ LATERAL ESTÁTICO -->
+    <?php include 'sidebar.php'; ?>
 
     <!-- CONTENEDOR PRINCIPAL -->
     <div class="main-content-wrapper">
 
-        <!-- Barra Superior -->
-        <header class="top-navbar">
-            <div class="navbar-title">
-                <h2>Panel de control</h2>
-            </div>
-
+        <!-- Barra Superior (Sin el botón flotante, limpio y alineado a la derecha) -->
+        <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
             <div class="top-actions">
-                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
-                    <a href="Registro_usuario.php" class="btn-admin">
-                        <span>➕ Añadir Usuario</span>
-                    </a>
-                <?php endif; ?>
-
                 <span class="role-badge">👤 <?= $rolActual ?></span>
             </div>
         </header>
 
         <!-- Área de Trabajo (Dashboard Operativo) -->
-        <main class="dashboard-workspace">
+        <main class="dashboard-workspace" style="padding-top: 10px;">
 
             <!-- Banner de bienvenida -->
             <div class="welcome-banner">

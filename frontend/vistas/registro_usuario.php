@@ -1,79 +1,121 @@
+<?php
+session_start();
+// Validación de seguridad para administradores
+if (!isset($_SESSION['rol']) || $_SESSION['rol'] !== 'admin') {
+    header("Location: principal.index.php");
+    exit();
+}
+
+$rolActual = htmlspecialchars(ucfirst($_SESSION['rol']));
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Añadir Usuario - Clínica Emanuel</title>
-    <link rel="stylesheet" href="estilos/style.css">
+    <title>Registrar Usuario - Clínica Emanuel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/estilos/style.css">
+    <link rel="stylesheet" href="../assets/estilos/inventario.css">
 </head>
-<body>
-    <div class="form-container" style="max-width: 500px; margin: 50px auto; padding: 20px; background: #fff; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-        <h2>Registrar Nuevo Usuario</h2>
-        
-        <!-- El formulario apunta al archivo que procesará la inserción -->
-        <form id="formUsuario" style="...">
-            
-            <div class="input-group" style="margin-bottom: 15px;">
-                <label for="nombre">Nombre Completo</label>
-                <input type="text" id="nombre" name="nombre" required style="width: 100%; padding: 8px; margin-top: 5px;">
-            </div>
+<body class="app-layout">
 
-            <div class="input-group" style="margin-bottom: 15px;">
-                <label for="correo">Correo Electrónico</label>
-                <input type="email" id="correo" name="correo" required style="width: 100%; padding: 8px; margin-top: 5px;">
-            </div>
+    <!-- MENÚ LATERAL ESTÁTICO -->
+    <?php include 'sidebar.php'; ?>
 
-            <div class="input-group" style="margin-bottom: 15px;">
-                <label for="password">Contraseña</label>
-                <input type="password" id="password" name="password" required style="width: 100%; padding: 8px; margin-top: 5px;">
-            </div>
+    <!-- CONTENEDOR PRINCIPAL A LA DERECHA -->
+    <div class="main-content-wrapper">
 
-            <div class="input-group" style="margin-bottom: 20px;">
-                <label for="rol">Rol de Usuario</label>
-                <select id="rol" name="rol" required style="width: 100%; padding: 8px; margin-top: 5px;">
-                    <option value="usuario">Usuario (Recepción / Normal)</option>
-                    <option value="admin">Administrador</option>
-                </select>
+        <!-- Barra Superior (Solo con el rol actual a la derecha, sin botones flotantes) -->
+        <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
+            <div class="top-actions">
+                <span class="role-badge">👤 <?= $rolActual ?></span>
             </div>
+        </header>
 
-            <button type="submit" style="background: #007bff; color: white; padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; width: 100%;">Guardar Usuario</button>
-        </form>
-        
-        <p style="margin-top: 15px; text-align: center;"><a href="principal.index.php">← Volver al Panel Principal</a></p>
+        <!-- Área de Trabajo con el Formato Institucional -->
+        <main class="dashboard-workspace" style="padding-top: 10px;">
+            <div class="contenedor hoja-papel" style="max-width: 800px; margin: 0 auto;">
+
+                <!-- Encabezado Institucional -->
+                <div class="hoja-encabezado-clinica">
+                    <div class="hoja-clinica-marca">
+                        <img src="../assets/img/logo.jpeg" alt="Logo Clínica Emanuel" class="hoja-clinica-logo">
+                        <div>
+                            <h1 class="hoja-clinica-nombre">CLÍNICA EMANUEL</h1>
+                            <p class="hoja-clinica-sub">ESPECIALIDADES MÉDICAS</p>
+                        </div>
+                    </div>
+
+                    <div class="hoja-titulo-doc">
+                        <h2>Registrar Usuario</h2>
+                    </div>
+                </div>
+
+                <p style="color: #64748b; margin-bottom: 24px; font-size: 14px;">Ingresa los datos del nuevo miembro del personal.</p>
+
+                <!-- Formulario de Registro de Usuario -->
+                <form action="../../backend/controllers/guardar_usuario.php" method="POST">
+                    
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="nombre_completo" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Nombre Completo</label>
+                        <input type="text" id="nombre_completo" name="nombre_completo" placeholder="Nombre completo" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="correo" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Correo Electrónico</label>
+                        <input type="email" id="correo" name="correo" placeholder="correo@gmail.com" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="password" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Contraseña</label>
+                        <input type="password" id="password" name="password" placeholder="••••••••" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                    </div>
+
+                    <div class="hoja-campo" style="margin-bottom: 16px;">
+                        <label for="rol" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Rol de Usuario</label>
+                        <select id="rol" name="rol" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                            <option value="recepcion">Usuario (Recepción / Normal)</option>
+                            <option value="admin">Administrador</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn-buscar" style="width: 100%; padding: 12px; font-size: 15px; border-radius: 8px; background-color: #0284c7; color: #ffffff; border: none; cursor: pointer; font-weight: 600; margin-top: 10px;">
+                        Guardar Usuario
+                    </button>
+
+                </form>
+
+            </div>
+        </main>
     </div>
+
+    <!-- Script de despliegue del menú lateral -->
     <script>
-document.getElementById('formUsuario').addEventListener('submit', async function(e) {
-    e.preventDefault(); // Evita que la página se recargue
-
-    const datos = {
-        nombre: document.getElementById('nombre').value,
-        correo: document.getElementById('correo').value,
-        password: document.getElementById('password').value,
-        rol: document.getElementById('rol').value
-    };
-
-    try {
-        const respuesta = await fetch('http://localhost:8000/backend/api/usuarios.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(datos)
+        const dropdowns = document.querySelectorAll('.dropdown-toggle');
+        dropdowns.forEach(dropdown => {
+            dropdown.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const content = this.nextElementSibling;
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                } else {
+                    content.style.maxHeight = content.scrollHeight + "px";
+                }
+            });
         });
 
-        const resultado = await respuesta.json();
-
-        if (respuesta.ok) {
-            alert('¡Usuario guardado correctamente!');
-            window.location.href = 'principal.index.php'; // O la vista que corresponda
-        } else {
-            alert('Error: ' + (resultado.error || 'No se pudo guardar'));
+        const btnMenuMovil = document.getElementById('btnMenuMovil');
+        const sidebarNav = document.getElementById('sidebarNav');
+        const sidebarFooter = document.getElementById('sidebarFooter');
+        if (btnMenuMovil && sidebarNav && sidebarFooter) {
+            btnMenuMovil.addEventListener('click', () => {
+                sidebarNav.classList.toggle('active');
+                sidebarFooter.classList.toggle('active');
+            });
         }
-    } catch (error) {
-        console.error('Error de red:', error);
-        alert('Hubo un error al conectar con el servidor.');
-    }
-});
-</script>
+    </script>
 </body>
 </html>

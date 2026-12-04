@@ -2,22 +2,22 @@
 // Incluir conexión a PostgreSQL
 require_once "../../backend/config/conexionposgres.php";
 
+session_start();
+$rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
+
 // Capturar parámetros de búsqueda y filtro
 $busqueda = trim($_GET['busqueda'] ?? '');
 $filtro = $_GET['filtro'] ?? '';
 
 try {
     if ($busqueda !== '') {
-        // Búsqueda por código
         $sql = "SELECT * FROM medicamentos WHERE codigo_medicamento ILIKE ? ORDER BY codigo_medicamento ASC";
         $stmt = $conexion->prepare($sql);
         $stmt->execute(['%' . $busqueda . '%']);
     } elseif ($filtro === 'bajo') {
-        // Filtrar stock más bajo (menor o igual a 5 unidades para alinear con el panel)
         $sql = "SELECT * FROM medicamentos WHERE stock <= 5 ORDER BY stock ASC";
         $stmt = $conexion->query($sql);
     } else {
-        // Consulta normal mostrando todos
         $sql = "SELECT * FROM medicamentos ORDER BY codigo_medicamento ASC";
         $stmt = $conexion->query($sql);
     }
@@ -35,102 +35,162 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lista de Productos - Clínica Emanuel</title>
+    <title>Inventario de Almacén - Clínica Emanuel</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
-    <!-- Vinculación del CSS de Inventario -->
-   <link rel="stylesheet" href="../assets/estilos/inventario.css">
+    <!-- Hojas de Estilo -->
+    <link rel="stylesheet" href="../assets/estilos/style.css">
+    <link rel="stylesheet" href="../assets/estilos/inventario.css">
 </head>
 
-<body>
+<body class="app-layout">
 
-    <div class="contenedor">
+    <!-- MENÚ LATERAL ESTÁTICO -->
+    <?php include 'sidebar.php'; ?>
 
-        <!-- Cabecera de la página -->
-        <div class="encabezado-pagina">
-            <a class="regresar" href="principal.index.php">← Regresar</a>
-            <h1>Inventario de Almacén</h1>
-        </div>
+    <!-- CONTENEDOR PRINCIPAL A LA DERECHA -->
+    <div class="main-content-wrapper">
 
-        <!-- Barra de Búsqueda y Filtros -->
-        <div class="barra-busqueda">
-            <form method="GET" action="inventario.php" class="grupo-busqueda-input">
-                <input type="text" name="busqueda" placeholder="Buscar por código (ej. 99A)" value="<?= htmlspecialchars($busqueda) ?>">
-                <button type="submit" class="btn-buscar">Buscar</button>
-            </form>
-
-            <div class="grupo-filtros">
-                
-                <?php if ($busqueda !== '' || $filtro !== ''): ?>
-                    <a href="inventario.php" class="btn-limpiar">Mostrar todos</a>
+        <!-- Barra Superior (Alineada con el rol a la derecha) -->
+        <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
+            <div class="top-actions">
+                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
+                    <a href="Registro_usuario.php" class="btn-admin">
+                        <span>➕ Añadir Usuario</span>
+                    </a>
                 <?php endif; ?>
+
+                <span class="role-badge">👤 <?= $rolActual ?></span>
             </div>
-        </div>
+        </header>
 
-        <!-- Contenedor con borde y sombra para la tabla -->
-        <div class="tabla-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Nombre</th>
-                        <th>Descripción</th>
-                        <th>Stock</th>
-                        <th>Precio</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
+        <!-- Área de Trabajo con el Formato Institucional (.contenedor.hoja-papel) -->
+        <main class="dashboard-workspace" style="padding-top: 10px;">
 
-                <tbody>
-                    <?php if (!empty($medicamentos)): ?>
-                        <?php foreach ($medicamentos as $medicamento): ?>
+            <div class="contenedor hoja-papel">
+
+                <!-- Encabezado Institucional (Idéntico a Hoja de Consumo) -->
+                <div class="hoja-encabezado-clinica">
+                    <div class="hoja-clinica-marca">
+                        <img src="../assets/img/logo.jpeg" alt="Logo Clínica Emanuel" class="hoja-clinica-logo">
+                        <div>
+                            <h1 class="hoja-clinica-nombre">CLÍNICA EMANUEL</h1>
+                            <p class="hoja-clinica-sub">ESPECIALIDADES MÉDICAS</p>
+                        </div>
+                    </div>
+
+                    <div class="hoja-titulo-doc">
+                        <h2>Inventario de Almacén</h2>
+                    </div>
+                </div>
+
+                <!-- Barra de Búsqueda y Filtros -->
+                <div class="barra-busqueda">
+                    <form method="GET" action="inventario.php" class="grupo-busqueda-input">
+                        <input type="text" name="busqueda" placeholder="Buscar por código (ej. 99A)" value="<?= htmlspecialchars($busqueda) ?>">
+                        <button type="submit" class="btn-buscar">Buscar</button>
+                    </form>
+
+                    <div class="grupo-filtros">
+                        <?php if ($busqueda !== '' || $filtro !== ''): ?>
+                            <a href="inventario.php" class="btn-limpiar">Mostrar todos</a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Tabla de Inventario -->
+                <div class="tabla-wrapper">
+                    <table>
+                        <thead>
                             <tr>
-                                <td>
-                                    <span class="codigo-badge"><?= htmlspecialchars((string)$medicamento["codigo_medicamento"]) ?></span>
-                                </td>
-
-                                <td class="nombre-producto">
-                                    <?= htmlspecialchars($medicamento["nombre"]) ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($medicamento["descripcion"] ?? "") ?>
-                                </td>
-
-                                <td>
-                                    <?php if ($medicamento["stock"] <= 5): ?>
-                                        <span class="badge-stock bajo"><?= htmlspecialchars((string)$medicamento["stock"]) ?> (Bajo)</span>
-                                    <?php else: ?>
-                                        <span class="badge-stock normal"><?= htmlspecialchars((string)$medicamento["stock"]) ?></span>
-                                    <?php endif; ?>
-                                </td>
-
-                                <td class="precio-col">
-                                    $<?= number_format((float)$medicamento["precio"], 2) ?>
-                                </td>
-
-                                <td>
-                                    <div class="acciones-cell">
-                                        <a href="editar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" class="btn-accion-editar">Editar</a>
-                                        <a href="eliminar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" onclick="return confirm('¿Estás seguro de que deseas eliminar este medicamento?');" class="btn-accion-eliminar">Eliminar</a>
-                                    </div>
-                                </td>
+                                <th>ID</th>
+                                <th>Nombre</th>
+                                <th>Descripción</th>
+                                <th>Stock</th>
+                                <th>Precio</th>
+                                <th>Acciones</th>
                             </tr>
-                        <?php endforeach; ?>
-                    <?php else: ?>
-                        <tr>
-                            <td colspan="6" class="sin-registros">
-                                No se encontraron medicamentos registrados o coincidentes.
-                            </td>
-                        </tr>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
+                        </thead>
 
+                        <tbody>
+                            <?php if (!empty($medicamentos)): ?>
+                                <?php foreach ($medicamentos as $medicamento): ?>
+                                    <tr>
+                                        <td>
+                                            <span class="codigo-badge"><?= htmlspecialchars((string)$medicamento["codigo_medicamento"]) ?></span>
+                                        </td>
+
+                                        <td class="nombre-producto">
+                                            <?= htmlspecialchars($medicamento["nombre"]) ?>
+                                        </td>
+
+                                        <td>
+                                            <?= htmlspecialchars($medicamento["descripcion"] ?? "") ?>
+                                        </td>
+
+                                        <td>
+                                            <?php if ($medicamento["stock"] <= 5): ?>
+                                                <span class="badge-stock bajo"><?= htmlspecialchars((string)$medicamento["stock"]) ?> (Bajo)</span>
+                                            <?php else: ?>
+                                                <span class="badge-stock normal"><?= htmlspecialchars((string)$medicamento["stock"]) ?></span>
+                                            <?php endif; ?>
+                                        </td>
+
+                                        <td class="precio-col">
+                                            $<?= number_format((float)$medicamento["precio"], 2) ?>
+                                        </td>
+
+                                        <td>
+                                            <div class="acciones-cell">
+                                                <a href="editar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" class="btn-accion-editar">Editar</a>
+                                                <a href="eliminar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" onclick="return confirm('¿Estás seguro de que deseas eliminar este medicamento?');" class="btn-accion-eliminar">Eliminar</a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <tr>
+                                    <td colspan="6" class="sin-registros">
+                                        No se encontraron medicamentos registrados o coincidentes.
+                                    </td>
+                                </tr>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+
+        </main>
     </div>
+
+    <!-- Script de despliegue del menú lateral -->
+    <script>
+        const dropdowns = document.querySelectorAll('.dropdown-toggle');
+        dropdowns.forEach(dropdown => {
+            dropdown.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const content = this.nextElementSibling;
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                } else {
+                    content.style.maxHeight = content.scrollHeight + "px";
+                }
+            });
+        });
+
+        const btnMenuMovil = document.getElementById('btnMenuMovil');
+        const sidebarNav = document.getElementById('sidebarNav');
+        const sidebarFooter = document.getElementById('sidebarFooter');
+        if (btnMenuMovil && sidebarNav && sidebarFooter) {
+            btnMenuMovil.addEventListener('click', () => {
+                sidebarNav.classList.toggle('active');
+                sidebarFooter.classList.toggle('active');
+            });
+        }
+    </script>
 
 </body>
 

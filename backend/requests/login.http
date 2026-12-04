@@ -9,3 +9,6 @@ http://localhost:8000/backend/api/login.php
 ###esto es con el token que nos genera el postman 
 ###cuando ve el token solo mostrara el usuario que tiene ese token valido
 GET http://localhost:8000/backend/api/usuarios.php
+
+###para entrar
+http://localhost:8000/frontend/vistas/principal.index.php
