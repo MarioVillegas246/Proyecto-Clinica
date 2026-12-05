@@ -1,42 +1,16 @@
 <?php
-
-$envPath = __DIR__ . '/../../.env';
-if (file_exists($envPath)) {
-    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        if (strpos(trim($line), '#') === 0) continue;
-        list($key, $value) = explode('=', $line, 2);
-        $_ENV[trim($key)] = trim($value);
-    }
-}
-
-$servidor = $_ENV['DB_HOST'] ?? 'localhost';
-$puerto = $_ENV['DB_PORT'] ?? '5432';
-$base_datos = $_ENV['DB_NAME'] ?? '';
-$usuario = $_ENV['DB_USER'] ?? '';
-$contrasena = $_ENV['DB_PASS'] ?? '';
+$host = 'aws-1-us-west-2.pooler.supabase.com';
+$port = '5432';
+$dbname = 'postgres';
+$user = 'postgres.iilpbvadotqoeqwozxvw';
+$password = 'MarioAlbertoVillegas20406'; // Si no la tienes a la mano, puedes restablecerla con el botón "Reset database password" que aparece en tu captura
 
 try {
-    
-    $conexion = new PDO(
-        "pgsql:host=$servidor;port=$puerto;dbname=$base_datos",
-        $usuario,
-        $contrasena
-    );
-
-    // Configurar errores
-    $conexion->setAttribute(
-        PDO::ATTR_ERRMODE,
-        PDO::ERRMODE_EXCEPTION
-    );
-
-    // Configurar codificación
-    $conexion->exec("SET CLIENT_ENCODING TO 'UTF8'");
-
+    $dsn = "pgsql:host=$host;port=$port;dbname=$dbname";
+    $conn = new PDO($dsn, $user, $password);
+    $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    // echo "¡Conexión exitosa!";
 } catch (PDOException $e) {
-
-    die("Error de conexión: " . $e->getMessage());
-
+    echo "Error de conexión: " . $e->getMessage();
 }
-
 ?>
