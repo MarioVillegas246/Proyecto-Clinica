@@ -36,8 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'precio' => $precio
         ]);
 
-        // Redirigir al inventario tras guardar con éxito
-        header("Location: ../../frontend/vistas/inventario.php");
+       // Redirigir correctamente al inventario dentro del frontend
+        header("Location: ../vistas/inventario.php");
         exit();
     } catch (PDOException $e) {
         echo "<div style='background: #fee2e2; color: #991b1b; padding: 20px; margin: 20px; border-radius: 8px; font-family: sans-serif;'>";
