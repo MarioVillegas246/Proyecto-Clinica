@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
 
         // Redirigir al inventario o a ver usuarios tras guardar con éxito
-        header("Location: ../vistas/inventario.php");
+        header("#");
         exit();
     } catch (PDOException $e) {
         echo "<div style='background: #fee2e2; color: #991b1b; padding: 20px; margin: 20px; border-radius: 8px; font-family: sans-serif;'>";
