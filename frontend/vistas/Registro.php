@@ -65,7 +65,7 @@ $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
                 <p style="color: #64748b; margin-bottom: 24px; font-size: 14px;">Ingresa los detalles del medicamento para incorporarlo al almacén.</p>
 
                 <!-- Formulario de Registro -->
-                <form action="/backend/controllers/guardar_medicamento.php" method="POST">
+                <form action="../../backend/controllers/guardar_medicamento.php" method="POST">
                     
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento</label>

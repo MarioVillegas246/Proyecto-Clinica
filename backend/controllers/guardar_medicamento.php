@@ -2,9 +2,17 @@
 session_start();
 require_once __DIR__ . '/../config/conexionposgres.php';
 
-// Asegurar compatibilidad con el nombre de la variable de conexión
-if (!isset($conexion) && isset($conn)) {
-    $conexion = $conn;
+// Asegurar compatibilidad con cualquier nombre de variable de conexión ($conexion, $conn, $pdo)
+if (!isset($conexion)) {
+    if (isset($conn)) {
+        $conexion = $conn;
+    } elseif (isset($pdo)) {
+        $conexion = $pdo;
+    }
+}
+
+if (!isset($conexion)) {
+    die("Error crítico: No se pudo establecer la conexión a la base de datos en conexionposgres.php.");
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -34,7 +42,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header("Location: ../../frontend/vistas/inventario.php");
         exit();
     } catch (PDOException $e) {
-        echo "Error al guardar el medicamento: " . $e->getMessage();
+        // Mostrar el error exacto en pantalla para identificar la causa en Supabase
+        echo "<div style='background: #fee2e2; color: #991b1b; padding: 20px; margin: 20px; border-radius: 8px; font-family: sans-serif;'>";
+        echo "<h3>Error al guardar el medicamento:</h3>";
+        echo "<p>" . htmlspecialchars($e->getMessage()) . "</p>";
+        echo "<a href='../../frontend/vistas/Registro.php' style='color: #1d4ed8;'>Volver al formulario</a>";
+        echo "</div>";
     }
 }
 ?>
