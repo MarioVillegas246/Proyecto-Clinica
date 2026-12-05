@@ -71,10 +71,10 @@
                             <span>👤</span>
                             <span>Usuarios</span>
                         </span>
-                        <span class="arrow">›</span>
+                        <span class="arrow"></span>
                     </button>
                     <div class="dropdown-menu-content">
-                        <a href="Registro_usuario.php" class="nav-link">Registrar Usuario</a>
+                        <a href="registro_usuario.php" class="nav-link">Registrar Usuario</a>
                         <a href="ver_usuarios.php" class="nav-link">Ver usuarios agregados</a>
                     </div>
                 </div>
