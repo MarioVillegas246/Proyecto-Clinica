@@ -2,17 +2,14 @@
 session_start();
 require_once __DIR__ . '/../../backend/config/conexionposgres.php';
 
-// Asegurar compatibilidad con cualquier nombre de variable de conexión ($conexion, $conn, $pdo)
+// Asegurar compatibilidad con cualquier variable de conexión
 if (!isset($conexion)) {
-    if (isset($conn)) {
-        $conexion = $conn;
-    } elseif (isset($pdo)) {
-        $conexion = $pdo;
-    }
+    if (isset($conn)) { $conexion = $conn; }
+    elseif (isset($pdo)) { $conexion = $pdo; }
 }
 
 if (!isset($conexion)) {
-    die("Error crítico: No se pudo establecer la conexión a la base de datos en conexionposgres.php.");
+    die("Error crítico: No se pudo establecer la conexión a la base de datos.");
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -28,7 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        $sql = "INSERT INTO public.medicamentos (codigo, nombre, descripcion, stock, precio) VALUES (:codigo, :nombre, :descripcion, :stock, :precio)";
+        // Usamos "codigo_medicamento" tal como está definido en el esquema de Supabase
+        $sql = "INSERT INTO public.medicamentos (codigo_medicamento, nombre, descripcion, stock, precio) VALUES (:codigo, :nombre, :descripcion, :stock, :precio)";
         $stmt = $conexion->prepare($sql);
         $stmt->execute([
             'codigo' => $codigo,
@@ -38,11 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'precio' => $precio
         ]);
 
-        // Redirigir automáticamente al inventario tras guardar con éxito
+        // Redirigir al inventario tras guardar con éxito
         header("Location: ../../frontend/vistas/inventario.php");
         exit();
     } catch (PDOException $e) {
-        // Mostrar el error exacto en pantalla para identificar la causa en Supabase
         echo "<div style='background: #fee2e2; color: #991b1b; padding: 20px; margin: 20px; border-radius: 8px; font-family: sans-serif;'>";
         echo "<h3>Error al guardar el medicamento:</h3>";
         echo "<p>" . htmlspecialchars($e->getMessage()) . "</p>";
