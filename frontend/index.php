@@ -1,4 +1,4 @@
 <?php
-header("Location: frontend/vistas/Login.php");
+header("Location: Login.php");
 exit();
 ?>
