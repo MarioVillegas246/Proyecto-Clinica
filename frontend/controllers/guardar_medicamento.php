@@ -1,6 +1,6 @@
 <?php
 session_start();
-require_once __DIR__ . '/../config/conexionposgres.php';
+require_once __DIR__ . '/../../backend/config/conexionposgres.php';
 
 // Asegurar compatibilidad con cualquier nombre de variable de conexión ($conexion, $conn, $pdo)
 if (!isset($conexion)) {
