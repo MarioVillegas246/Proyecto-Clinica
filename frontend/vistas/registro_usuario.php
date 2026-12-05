@@ -57,7 +57,7 @@ $rolActual = htmlspecialchars(ucfirst($_SESSION['rol']));
                 <p style="color: #64748b; margin-bottom: 24px; font-size: 14px;">Ingresa los datos del nuevo miembro del personal.</p>
 
                 <!-- Formulario de Registro de Usuario -->
-                <form action="../../backend/controllers/guardar_usuario.php" method="POST">
+               <form action="../controllers/guardar_usuario.php" method="POST">
                     
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="nombre_completo" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Nombre Completo</label>
