@@ -24,6 +24,8 @@ try {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/estilos/style.css">
     <link rel="stylesheet" href="../assets/estilos/hoja_consumo.css">
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 </head>
 <body class="app-layout">
 
@@ -158,16 +160,16 @@ try {
         <div style="background: white; padding: 24px; border-radius: 12px; max-width: 400px; width: 90%; box-shadow: 0 4px 20px rgba(0,0,0,0.15); text-align: center;">
             <h3 id="modalTitle" style="margin-top: 0; color: #0f172a; font-family: 'Poppins', sans-serif;">Aviso</h3>
             <p id="modalMessage" style="color: #475569; font-size: 14px; margin-bottom: 20px; line-height: 1.5;"></p>
-            <div id="modalButtons" style="display: flex; gap: 10px; justify-content: center;">
-                <button id="modalBtnOk" class="hoja-btn hoja-btn-primario">Aceptar</button>
-                <button id="modalBtnCancel" class="hoja-btn" style="background: #e2e8f0; color: #475569; display: none;">Cancelar</button>
+            <div id="modalButtons" style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+                <button type="button" id="modalBtnOk" class="hoja-btn hoja-btn-primario">Aceptar</button>
+                <button type="button" id="modalBtnCancel" class="hoja-btn" style="background: #e2e8f0; color: #475569; display: none;">Cancelar</button>
             </div>
         </div>
     </div>
 
     <script>
         // Inventario directo inyectado desde la BD de PostgreSQL
-        const inventarioClinica = <?= json_encode($inventarioDB); ?>;
+        const inventarioClinica = <?= json_encode($inventarioDB, JSON_UNESCAPED_UNICODE); ?>;
 
         const cuerpoConsumo = document.getElementById('cuerpoConsumo');
         const totalCuentaEl = document.getElementById('totalCuenta');
@@ -176,11 +178,25 @@ try {
         const precioItemInput = document.getElementById('item_precio');
         const estadoItemEl = document.getElementById('estadoItem');
         const fechaHojaInput = document.getElementById('fecha_hoja');
+
         let totalGeneral = 0;
-        let productoActualStock = 0; // Variable para almacenar el stock disponible del producto seleccionado
+        let productoActualStock = 0;
+        let pdfGeneradoBlobUrl = null;
+        let pdfGeneradoDoc = null;
+
+        // Función para restaurar la estructura base del modal
+        function restaurarBotonesBaseModal() {
+            const buttonsEl = document.getElementById('modalButtons');
+            buttonsEl.innerHTML = `
+                <button type="button" id="modalBtnOk" class="hoja-btn hoja-btn-primario">Aceptar</button>
+                <button type="button" id="modalBtnCancel" class="hoja-btn" style="background: #e2e8f0; color: #475569; display: none;">Cancelar</button>
+            `;
+        }
 
         // Función para mostrar la ventana modal personalizada
         function mostrarModal(titulo, mensaje, esConfirmacion = false, callback = null) {
+            restaurarBotonesBaseModal();
+
             const modal = document.getElementById('customModal');
             const titleEl = document.getElementById('modalTitle');
             const msgEl = document.getElementById('modalMessage');
@@ -191,32 +207,26 @@ try {
             msgEl.textContent = mensaje;
             modal.style.display = 'flex';
 
-            // Limpiar eventos anteriores clonando los botones
-            const newBtnOk = btnOk.cloneNode(true);
-            const newBtnCancel = btnCancel.cloneNode(true);
-            btnOk.parentNode.replaceChild(newBtnOk, btnOk);
-            btnCancel.parentNode.replaceChild(newBtnCancel, btnCancel);
-
             if (esConfirmacion) {
-                newBtnCancel.style.display = 'inline-block';
-                newBtnOk.textContent = 'Sí, eliminar';
-                newBtnOk.style.background = '#dc2626';
-                newBtnCancel.textContent = 'Cancelar';
+                btnCancel.style.display = 'inline-block';
+                btnOk.textContent = 'Sí, eliminar';
+                btnOk.style.background = '#dc2626';
+                btnCancel.textContent = 'Cancelar';
 
-                newBtnOk.onclick = () => {
+                btnOk.onclick = () => {
                     modal.style.display = 'none';
                     if (callback) callback(true);
                 };
-                newBtnCancel.onclick = () => {
+                btnCancel.onclick = () => {
                     modal.style.display = 'none';
                     if (callback) callback(false);
                 };
             } else {
-                newBtnCancel.style.display = 'none';
-                newBtnOk.textContent = 'Aceptar';
-                newBtnOk.style.background = '#0284c7';
+                btnCancel.style.display = 'none';
+                btnOk.textContent = 'Aceptar';
+                btnOk.style.background = '#0284c7';
 
-                newBtnOk.onclick = () => {
+                btnOk.onclick = () => {
                     modal.style.display = 'none';
                     if (callback) callback(true);
                 };
@@ -239,14 +249,14 @@ try {
                 return;
             }
 
-            const productoEncontrado = inventarioClinica.find(item => 
+            const productoEncontrado = inventarioClinica.find(item =>
                 item.codigo_medicamento && item.codigo_medicamento.toUpperCase() === codigoBuscado
             );
 
             if (productoEncontrado) {
                 nombreItemInput.value = productoEncontrado.nombre;
                 precioItemInput.value = Number(productoEncontrado.precio).toFixed(2);
-                productoActualStock = parseInt(productoEncontrado.stock) || 0;
+                productoActualStock = parseInt(productoEncontrado.stock, 10) || 0;
                 estadoItemEl.textContent = `✓ Encontrado: ${productoEncontrado.nombre} (Stock: ${productoActualStock})`;
                 estadoItemEl.style.color = '#27ae60';
             } else {
@@ -285,7 +295,6 @@ try {
                 return;
             }
 
-            // Validar stock disponible
             if (cantidad > productoActualStock) {
                 mostrarModal('Stock Insuficiente', `Cantidad de medicamento insuficiente. Solo tienes ${productoActualStock} unidades disponibles en almacén.`);
                 return;
@@ -306,7 +315,6 @@ try {
                 <td><button type="button" class="hoja-btn-quitar" style="background:#e74c3c; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;">X</button></td>
             `;
 
-            // Botón para quitar elemento con alerta modal de confirmación
             tr.querySelector('.hoja-btn-quitar').addEventListener('click', () => {
                 mostrarModal('Confirmar Eliminación', '¿Estás seguro de que deseas eliminar este medicamento de la lista?', true, (confirmado) => {
                     if (confirmado) {
@@ -330,8 +338,125 @@ try {
             claveInput.focus();
         });
 
-        // Botón generar cuenta / imprimir
-        document.getElementById('btnGenerarCuenta').addEventListener('click', () => {
+        function obtenerNombreArchivoCuenta() {
+            const numPaciente = (document.getElementById('numero_paciente').value.trim() || 'paciente')
+                .replace(/[^a-zA-Z0-9_-]/g, '_');
+            const fecha = fechaHojaInput.value || hoy;
+            return `Cuenta_${numPaciente}_${fecha}.pdf`;
+        }
+
+        async function crearPdfDesdeImagenHoja() {
+            if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
+                throw new Error('No se cargaron las librerías html2canvas o jsPDF.');
+            }
+
+            const hojaElemento = document.querySelector('.hoja-papel');
+            const botonesOcultar = hojaElemento.querySelectorAll(
+                '#btnBuscarPaciente, #btnAgregarItem, #btnGenerarCuenta, .hoja-btn-quitar'
+            );
+            const thEliminar = hojaElemento.querySelector('th:last-child');
+            const tdsEliminar = hojaElemento.querySelectorAll('td:last-child');
+
+            // Ocultar controles y columna "Eliminar" para capturar una imagen limpia
+            botonesOcultar.forEach(el => {
+                el.dataset.prevDisplay = el.style.display;
+                el.style.display = 'none';
+            });
+            if (thEliminar) thEliminar.style.display = 'none';
+            tdsEliminar.forEach(td => td.style.display = 'none');
+
+            try {
+                const canvas = await window.html2canvas(hojaElemento, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const margin = 8;
+                const usableWidth = pageWidth - margin * 2;
+                const usableHeight = pageHeight - margin * 2;
+                const imgHeight = (canvas.height * usableWidth) / canvas.width;
+
+                if (imgHeight <= usableHeight) {
+                    pdf.addImage(imgData, 'PNG', margin, margin, usableWidth, imgHeight);
+                } else {
+                    const totalPages = Math.ceil(imgHeight / usableHeight);
+                    for (let page = 0; page < totalPages; page++) {
+                        if (page > 0) pdf.addPage();
+                        const yOffset = margin - (page * usableHeight);
+                        pdf.addImage(imgData, 'PNG', margin, yOffset, usableWidth, imgHeight);
+                    }
+                }
+
+                pdfGeneradoDoc = pdf;
+                const blob = pdf.output('blob');
+                if (pdfGeneradoBlobUrl) {
+                    URL.revokeObjectURL(pdfGeneradoBlobUrl);
+                }
+                pdfGeneradoBlobUrl = URL.createObjectURL(blob);
+            } finally {
+                // Restaurar controles y columna "Eliminar"
+                botonesOcultar.forEach(el => {
+                    el.style.display = el.dataset.prevDisplay || '';
+                });
+                if (thEliminar) thEliminar.style.display = '';
+                tdsEliminar.forEach(td => td.style.display = '');
+            }
+        }
+
+        function mostrarModalImprimirDescargar() {
+            const modal = document.getElementById('customModal');
+            const titleEl = document.getElementById('modalTitle');
+            const msgEl = document.getElementById('modalMessage');
+            const buttonsEl = document.getElementById('modalButtons');
+
+            titleEl.textContent = 'Cuenta generada en PDF';
+            msgEl.textContent = 'El PDF en formato de imagen está listo. ¿Deseas imprimirlo o descargarlo?';
+
+            buttonsEl.innerHTML = `
+                <button type="button" id="btnImprimirPdf" class="hoja-btn hoja-btn-primario">Imprimir</button>
+                <button type="button" id="btnDescargarPdf" class="hoja-btn hoja-btn-exito">Descargar</button>
+                <button type="button" id="btnCerrarPdf" class="hoja-btn" style="background: #e2e8f0; color: #475569;">Cerrar</button>
+            `;
+
+            modal.style.display = 'flex';
+
+            document.getElementById('btnImprimirPdf').onclick = () => {
+                if (!pdfGeneradoBlobUrl) return;
+                const ventanaPdf = window.open(pdfGeneradoBlobUrl, '_blank');
+                if (ventanaPdf) {
+                    ventanaPdf.addEventListener('load', () => {
+                        ventanaPdf.focus();
+                        ventanaPdf.print();
+                    });
+                } else {
+                    mostrarModal('Ventana bloqueada', 'Permite las ventanas emergentes en tu navegador para abrir el PDF e imprimirlo.');
+                }
+            };
+
+            document.getElementById('btnDescargarPdf').onclick = () => {
+                if (!pdfGeneradoDoc) return;
+                pdfGeneradoDoc.save(obtenerNombreArchivoCuenta());
+            };
+
+            document.getElementById('btnCerrarPdf').onclick = () => {
+                modal.style.display = 'none';
+            };
+        }
+
+        // Botón generar cuenta -> crea PDF tipo imagen y pregunta Imprimir o Descargar
+        document.getElementById('btnGenerarCuenta').addEventListener('click', async () => {
             const numeroPaciente = document.getElementById('numero_paciente').value.trim();
 
             if (!numeroPaciente) {
@@ -343,7 +468,21 @@ try {
                 return;
             }
 
-            window.print();
+            const btnGenerar = document.getElementById('btnGenerarCuenta');
+            const textoOriginal = btnGenerar.textContent;
+            btnGenerar.disabled = true;
+            btnGenerar.textContent = 'Generando PDF...';
+
+            try {
+                await crearPdfDesdeImagenHoja();
+                mostrarModalImprimirDescargar();
+            } catch (error) {
+                console.error(error);
+                mostrarModal('Error al generar PDF', 'No se pudo generar el PDF en formato de imagen.');
+            } finally {
+                btnGenerar.disabled = false;
+                btnGenerar.textContent = textoOriginal;
+            }
         });
 
         // Scripts para el funcionamiento del menú desplegable y móvil en el sidebar
@@ -372,3 +511,4 @@ try {
     </script>
 </body>
 </html>
+
