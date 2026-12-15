@@ -6,6 +6,107 @@ require_once __DIR__ . '/../../backend/config/conexionposgres.php';
 $db = $conexion ?? ($pdo ?? null);
 $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 
+// Si llega una petición AJAX para descontar stock al cerrar el modal
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['accion'] ?? '') === 'descontar_stock')) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    if (!$db instanceof PDO) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'mensaje' => 'No hay conexión a la base de datos.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $itemsJson = $_POST['items'] ?? '[]';
+    $items = json_decode($itemsJson, true);
+    if (!is_array($items) || empty($items)) {
+        echo json_encode(['ok' => true, 'stocks' => []], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $consumoPorCodigo = [];
+    foreach ($items as $item) {
+        $codigo = strtoupper(trim((string) ($item['codigo'] ?? '')));
+        $cantidad = (int) ($item['cantidad'] ?? 0);
+        if ($codigo === '' || $cantidad <= 0) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'mensaje' => 'Datos de consumo inválidos.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $consumoPorCodigo[$codigo] = ($consumoPorCodigo[$codigo] ?? 0) + $cantidad;
+    }
+
+    try {
+        $db->beginTransaction();
+
+        $stmtSelect = $db->prepare(
+            "SELECT codigo_medicamento, nombre, stock
+             FROM medicamentos
+             WHERE UPPER(TRIM(codigo_medicamento)) = :codigo
+             FOR UPDATE"
+        );
+
+        $stmtUpdate = $db->prepare(
+            "UPDATE medicamentos
+             SET stock = stock - :cantidad
+             WHERE codigo_medicamento = :codigo_exacto
+             RETURNING codigo_medicamento, stock"
+        );
+
+        $stocksActualizados = [];
+
+        foreach ($consumoPorCodigo as $codigo => $cantidadSolicitada) {
+            $stmtSelect->execute([':codigo' => $codigo]);
+            $prod = $stmtSelect->fetch(PDO::FETCH_ASSOC);
+
+            if (!$prod) {
+                $db->rollBack();
+                http_response_code(404);
+                echo json_encode([
+                    'ok' => false,
+                    'mensaje' => "Medicamento insuficiente ({$codigo})."
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            $stockActual = (int) $prod['stock'];
+            if ($cantidadSolicitada > $stockActual) {
+                $db->rollBack();
+                http_response_code(409);
+                echo json_encode([
+                    'ok' => false,
+                    'mensaje' => "Medicamento insuficiente para {$prod['nombre']}. Disponible: {$stockActual}."
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+
+            $stmtUpdate->execute([
+                ':cantidad' => $cantidadSolicitada,
+                ':codigo_exacto' => $prod['codigo_medicamento']
+            ]);
+            $actualizado = $stmtUpdate->fetch(PDO::FETCH_ASSOC);
+            $stocksActualizados[$codigo] = (int) $actualizado['stock'];
+        }
+
+        $db->commit();
+
+        echo json_encode([
+            'ok' => true,
+            'mensaje' => 'Stock descontado en almacén.',
+            'stocks' => $stocksActualizados
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        if ($db->inTransaction()) {
+            $db->rollBack();
+        }
+        http_response_code(500);
+        echo json_encode([
+            'ok' => false,
+            'mensaje' => 'Error al actualizar stock: ' . $e->getMessage()
+        ], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
 // Consultar el inventario completo ordenado por código (incluyendo el stock)
 try {
     if ($db instanceof PDO) {
@@ -513,12 +614,24 @@ try {
         }
 
         async function descontarStockEnAlmacen(items) {
-            const resp = await fetch('../../backend/controllers/descontar_stock.php', {
+            const formData = new URLSearchParams();
+            formData.append('accion', 'descontar_stock');
+            formData.append('items', JSON.stringify(items));
+
+            const resp = await fetch('hoja_consumo.php', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ items })
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+                body: formData.toString()
             });
-            const data = await resp.json();
+
+            const texto = await resp.text();
+            let data;
+            try {
+                data = JSON.parse(texto);
+            } catch (_) {
+                throw new Error('La respuesta del servidor no fue JSON válido.');
+            }
+
             if (!resp.ok || !data.ok) {
                 throw new Error(data.mensaje || 'No se pudo actualizar el stock en almacén.');
             }
@@ -555,7 +668,7 @@ try {
                 console.error(error);
                 modal.style.display = 'none';
                 modal.onclick = null;
-                mostrarModal('Medicamento insuficiente', error.message || 'Medicamento insuficiente');
+                mostrarModal('Aviso de almacén', error.message || 'No se pudo descontar el stock.');
             } finally {
                 cerrandoCuentaEnProceso = false;
             }
