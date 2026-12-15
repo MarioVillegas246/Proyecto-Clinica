@@ -5,12 +5,57 @@ require_once "../../backend/config/conexionposgres.php";
 session_start();
 $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 
-// Obtener el código del medicamento a editar
-$codigo = $_GET['codigo'] ?? '';
+$db = $conexion ?? ($pdo ?? null);
+if (!$db instanceof PDO) {
+    die("Error de conexión a la base de datos.");
+}
 
+$errorMsg = '';
+
+// 1. Si se envió el formulario por POST, actualizar el medicamento en PostgreSQL
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $codigoPost = trim((string) ($_POST['codigo_medicamento'] ?? ''));
+    $nombrePost = trim((string) ($_POST['nombre'] ?? ''));
+    $descripcionPost = trim((string) ($_POST['descripcion'] ?? ''));
+    $stockPost = filter_var($_POST['stock'] ?? null, FILTER_VALIDATE_INT);
+    $precioPost = filter_var($_POST['precio'] ?? null, FILTER_VALIDATE_FLOAT);
+
+    if ($codigoPost === '' || $nombrePost === '' || $stockPost === false || $stockPost < 0 || $precioPost === false || $precioPost < 0) {
+        $errorMsg = "Verifica que el nombre, stock (0 o mayor) y precio (0 o mayor) sean válidos.";
+        $codigo = $codigoPost;
+    } else {
+        try {
+            $sqlUpdate = "UPDATE medicamentos
+                          SET nombre = :nombre,
+                              descripcion = :descripcion,
+                              stock = :stock,
+                              precio = :precio
+                          WHERE codigo_medicamento = :codigo";
+
+            $stmtUpdate = $db->prepare($sqlUpdate);
+            $stmtUpdate->execute([
+                ':nombre' => $nombrePost,
+                ':descripcion' => $descripcionPost,
+                ':stock' => $stockPost,
+                ':precio' => $precioPost,
+                ':codigo' => $codigoPost
+            ]);
+
+            header("Location: inventario.php?editado=1");
+            exit();
+        } catch (PDOException $e) {
+            $errorMsg = "Error al guardar los cambios: " . $e->getMessage();
+            $codigo = $codigoPost;
+        }
+    }
+} else {
+    $codigo = trim((string) ($_GET['codigo'] ?? ''));
+}
+
+// 2. Consultar los datos actuales del medicamento para rellenar el formulario
 try {
     $sql = "SELECT * FROM medicamentos WHERE codigo_medicamento = ?";
-    $stmt = $conexion->prepare($sql);
+    $stmt = $db->prepare($sql);
     $stmt->execute([$codigo]);
     $medicamento = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -50,9 +95,13 @@ try {
         <!-- Barra Superior -->
         <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
             <div class="top-actions">
-              
+                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
+                    <a href="Registro_usuario.php" class="btn-admin">
+                        <span>➕ Añadir Usuario</span>
+                    </a>
+                <?php endif; ?>
 
-               
+                <span class="role-badge">👤 <?= $rolActual ?></span>
             </div>
         </header>
 
@@ -81,9 +130,15 @@ try {
                     <a href="inventario.php" class="regresar">← Regresar al inventario</a>
                 </div>
 
+                <?php if ($errorMsg !== ''): ?>
+                    <div style="background: #fee2e2; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;">
+                        <?= htmlspecialchars($errorMsg) ?>
+                    </div>
+                <?php endif; ?>
+
                 <!-- Formulario de Edición -->
-                <form action="inventario.php" method="POST">
-                    
+                <form action="editar.php?codigo=<?= urlencode($medicamento['codigo_medicamento']) ?>" method="POST">
+
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento:</label>
                         <input type="text" id="codigo_medicamento" name="codigo_medicamento" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>" readonly style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(248, 250, 252, 0.9);">
@@ -102,11 +157,11 @@ try {
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
                         <div class="hoja-campo">
                             <label for="stock" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Stock:</label>
-                            <input type="number" id="stock" name="stock" value="<?= htmlspecialchars($medicamento['stock']) ?>" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                            <input type="number" id="stock" name="stock" value="<?= htmlspecialchars((string) $medicamento['stock']) ?>" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                         </div>
                         <div class="hoja-campo">
                             <label for="precio" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Precio:</label>
-                            <input type="number" id="precio" name="precio" value="<?= htmlspecialchars($medicamento['precio']) ?>" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                            <input type="number" id="precio" name="precio" value="<?= htmlspecialchars((string) $medicamento['precio']) ?>" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                         </div>
                     </div>
 
@@ -120,6 +175,31 @@ try {
 
         </main>
     </div>
+
+    <script>
+        const dropdowns = document.querySelectorAll('.dropdown-toggle');
+        dropdowns.forEach(dropdown => {
+            dropdown.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const content = this.nextElementSibling;
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                } else {
+                    content.style.maxHeight = content.scrollHeight + "px";
+                }
+            });
+        });
+
+        const btnMenuMovil = document.getElementById('btnMenuMovil');
+        const sidebarNav = document.getElementById('sidebarNav');
+        const sidebarFooter = document.getElementById('sidebarFooter');
+        if (btnMenuMovil && sidebarNav && sidebarFooter) {
+            btnMenuMovil.addEventListener('click', () => {
+                sidebarNav.classList.toggle('active');
+                sidebarFooter.classList.toggle('active');
+            });
+        }
+    </script>
 
 </body>
 
