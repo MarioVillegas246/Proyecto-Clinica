@@ -12,51 +12,69 @@ if (!$db instanceof PDO) {
 
 $errorMsg = '';
 
-// 1. Si se envió el formulario por POST, actualizar el medicamento en PostgreSQL
+// 1. Si se envió el formulario por POST, actualizar código y datos en PostgreSQL
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $codigoPost = trim((string) ($_POST['codigo_medicamento'] ?? ''));
+    $codigoOriginal = trim((string) ($_POST['codigo_original'] ?? ($_GET['codigo'] ?? '')));
+    $codigoNuevo = trim((string) ($_POST['codigo_medicamento'] ?? ''));
     $nombrePost = trim((string) ($_POST['nombre'] ?? ''));
     $descripcionPost = trim((string) ($_POST['descripcion'] ?? ''));
     $stockPost = filter_var($_POST['stock'] ?? null, FILTER_VALIDATE_INT);
     $precioPost = filter_var($_POST['precio'] ?? null, FILTER_VALIDATE_FLOAT);
 
-    if ($codigoPost === '' || $nombrePost === '' || $stockPost === false || $stockPost < 0 || $precioPost === false || $precioPost < 0) {
-        $errorMsg = "Verifica que el nombre, stock (0 o mayor) y precio (0 o mayor) sean válidos.";
-        $codigo = $codigoPost;
+    if ($codigoOriginal === '' || $codigoNuevo === '' || $nombrePost === '' || $stockPost === false || $stockPost < 0 || $precioPost === false || $precioPost < 0) {
+        $errorMsg = "Verifica que el código, nombre, stock (0 o mayor) y precio (0 o mayor) sean válidos.";
+        $codigoConsulta = $codigoOriginal;
     } else {
         try {
-            $sqlUpdate = "UPDATE medicamentos
-                          SET nombre = :nombre,
-                              descripcion = :descripcion,
-                              stock = :stock,
-                              precio = :precio
-                          WHERE codigo_medicamento = :codigo";
+            // Si cambió el código, verificar que no choque con otro medicamento existente
+            if (strcasecmp($codigoOriginal, $codigoNuevo) !== 0) {
+                $stmtDup = $db->prepare("SELECT 1 FROM medicamentos WHERE LOWER(codigo_medicamento) = LOWER(:nuevo) AND codigo_medicamento <> :actual LIMIT 1");
+                $stmtDup->execute([
+                    ':nuevo' => $codigoNuevo,
+                    ':actual' => $codigoOriginal
+                ]);
+                if ($stmtDup->fetchColumn()) {
+                    $errorMsg = "Ya existe otro medicamento con el código '{$codigoNuevo}'.";
+                    $codigoConsulta = $codigoOriginal;
+                }
+            }
 
-            $stmtUpdate = $db->prepare($sqlUpdate);
-            $stmtUpdate->execute([
-                ':nombre' => $nombrePost,
-                ':descripcion' => $descripcionPost,
-                ':stock' => $stockPost,
-                ':precio' => $precioPost,
-                ':codigo' => $codigoPost
-            ]);
+            if ($errorMsg === '') {
+                $sqlUpdate = "UPDATE medicamentos
+                              SET codigo_medicamento = :codigo_nuevo,
+                                  nombre = :nombre,
+                                  descripcion = :descripcion,
+                                  stock = :stock,
+                                  precio = :precio
+                              WHERE codigo_medicamento = :codigo_original";
 
-            header("Location: inventario.php?editado=1");
-            exit();
+                $stmtUpdate = $db->prepare($sqlUpdate);
+                $stmtUpdate->execute([
+                    ':codigo_nuevo' => $codigoNuevo,
+                    ':nombre' => $nombrePost,
+                    ':descripcion' => $descripcionPost,
+                    ':stock' => $stockPost,
+                    ':precio' => $precioPost,
+                    ':codigo_original' => $codigoOriginal
+                ]);
+
+                header("Location: inventario.php?editado=1");
+                exit();
+            }
         } catch (PDOException $e) {
             $errorMsg = "Error al guardar los cambios: " . $e->getMessage();
-            $codigo = $codigoPost;
+            $codigoConsulta = $codigoOriginal;
         }
     }
 } else {
-    $codigo = trim((string) ($_GET['codigo'] ?? ''));
+    $codigoConsulta = trim((string) ($_GET['codigo'] ?? ''));
 }
 
 // 2. Consultar los datos actuales del medicamento para rellenar el formulario
 try {
     $sql = "SELECT * FROM medicamentos WHERE codigo_medicamento = ?";
     $stmt = $db->prepare($sql);
-    $stmt->execute([$codigo]);
+    $stmt->execute([$codigoConsulta]);
     $medicamento = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$medicamento) {
@@ -138,30 +156,31 @@ try {
 
                 <!-- Formulario de Edición -->
                 <form action="editar.php?codigo=<?= urlencode($medicamento['codigo_medicamento']) ?>" method="POST">
+                    <input type="hidden" name="codigo_original" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>">
 
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento:</label>
-                        <input type="text" id="codigo_medicamento" name="codigo_medicamento" value="<?= htmlspecialchars($medicamento['codigo_medicamento']) ?>" readonly style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(248, 250, 252, 0.9);">
+                        <input type="text" id="codigo_medicamento" name="codigo_medicamento" value="<?= htmlspecialchars($errorMsg !== '' && isset($_POST['codigo_medicamento']) ? $_POST['codigo_medicamento'] : $medicamento['codigo_medicamento']) ?>" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                     </div>
 
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="nombre" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Nombre:</label>
-                        <input type="text" id="nombre" name="nombre" value="<?= htmlspecialchars($medicamento['nombre']) ?>" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                        <input type="text" id="nombre" name="nombre" value="<?= htmlspecialchars($errorMsg !== '' && isset($_POST['nombre']) ? $_POST['nombre'] : $medicamento['nombre']) ?>" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                     </div>
 
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="descripcion" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Descripción:</label>
-                        <textarea id="descripcion" name="descripcion" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9); resize: vertical;"><?= htmlspecialchars($medicamento['descripcion'] ?? '') ?></textarea>
+                        <textarea id="descripcion" name="descripcion" rows="3" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9); resize: vertical;"><?= htmlspecialchars($errorMsg !== '' && isset($_POST['descripcion']) ? $_POST['descripcion'] : ($medicamento['descripcion'] ?? '')) ?></textarea>
                     </div>
 
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px;">
                         <div class="hoja-campo">
                             <label for="stock" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Stock:</label>
-                            <input type="number" id="stock" name="stock" value="<?= htmlspecialchars((string) $medicamento['stock']) ?>" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                            <input type="number" id="stock" name="stock" value="<?= htmlspecialchars($errorMsg !== '' && isset($_POST['stock']) ? $_POST['stock'] : (string) $medicamento['stock']) ?>" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                         </div>
                         <div class="hoja-campo">
                             <label for="precio" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Precio:</label>
-                            <input type="number" id="precio" name="precio" value="<?= htmlspecialchars((string) $medicamento['precio']) ?>" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
+                            <input type="number" id="precio" name="precio" value="<?= htmlspecialchars($errorMsg !== '' && isset($_POST['precio']) ? $_POST['precio'] : (string) $medicamento['precio']) ?>" step="0.01" min="0" required style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background-color: rgba(255, 255, 255, 0.9);">
                         </div>
                     </div>
 

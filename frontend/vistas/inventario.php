@@ -5,21 +5,27 @@ require_once "../../backend/config/conexionposgres.php";
 session_start();
 $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 
+$db = $conexion ?? ($pdo ?? null);
+if (!$db instanceof PDO) {
+    die("Error de conexión a la base de datos.");
+}
+
 // Capturar parámetros de búsqueda y filtro
 $busqueda = trim($_GET['busqueda'] ?? '');
 $filtro = $_GET['filtro'] ?? '';
+$editado = isset($_GET['editado']) && $_GET['editado'] === '1';
 
 try {
     if ($busqueda !== '') {
         $sql = "SELECT * FROM medicamentos WHERE codigo_medicamento ILIKE ? ORDER BY codigo_medicamento ASC";
-        $stmt = $conexion->prepare($sql);
+        $stmt = $db->prepare($sql);
         $stmt->execute(['%' . $busqueda . '%']);
     } elseif ($filtro === 'bajo') {
         $sql = "SELECT * FROM medicamentos WHERE stock <= 5 ORDER BY stock ASC";
-        $stmt = $conexion->query($sql);
+        $stmt = $db->query($sql);
     } else {
         $sql = "SELECT * FROM medicamentos ORDER BY codigo_medicamento ASC";
-        $stmt = $conexion->query($sql);
+        $stmt = $db->query($sql);
     }
 
     $medicamentos = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -86,6 +92,12 @@ try {
                     </div>
                 </div>
 
+                <?php if ($editado): ?>
+                    <div style="background: #dcfce7; color: #166534; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;">
+                        ✓ Medicamento actualizado correctamente.
+                    </div>
+                <?php endif; ?>
+
                 <!-- Barra de Búsqueda y Filtros -->
                 <div class="barra-busqueda">
                     <form method="GET" action="inventario.php" class="grupo-busqueda-input">
@@ -145,7 +157,10 @@ try {
                                         <td>
                                             <div class="acciones-cell">
                                                 <a href="editar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" class="btn-accion-editar">Editar</a>
-                                                <a href="eliminar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>" onclick="return confirm('¿Estás seguro de que deseas eliminar este medicamento?');" class="btn-accion-eliminar">Eliminar</a>
+                                                <a href="eliminar.php?codigo=<?= urlencode($medicamento["codigo_medicamento"]) ?>"
+                                                   class="btn-accion-eliminar btn-eliminar-medicamento"
+                                                   data-nombre="<?= htmlspecialchars($medicamento["nombre"]) ?>"
+                                                   data-codigo="<?= htmlspecialchars((string)$medicamento["codigo_medicamento"]) ?>">Eliminar</a>
                                             </div>
                                         </td>
                                     </tr>
@@ -166,8 +181,48 @@ try {
         </main>
     </div>
 
-    <!-- Script de despliegue del menú lateral -->
+    <!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR -->
+    <div id="modalEliminar" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
+        <div style="background: white; padding: 24px; border-radius: 12px; max-width: 400px; width: 90%; box-shadow: 0 4px 20px rgba(0,0,0,0.15); text-align: center;">
+            <h3 style="margin-top: 0; color: #0f172a; font-family: 'Poppins', sans-serif;">Confirmar eliminación</h3>
+            <p id="mensajeEliminar" style="color: #475569; font-size: 14px; margin-bottom: 20px; line-height: 1.5;">¿Seguro que lo quieres eliminar?</p>
+            <div style="display: flex; gap: 10px; justify-content: center;">
+                <a id="btnConfirmarEliminar" href="#" style="background: #dc2626; color: #ffffff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Sí, eliminar</a>
+                <button type="button" id="btnCancelarEliminar" style="background: #e2e8f0; color: #475569; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de confirmación y despliegue del menú lateral -->
     <script>
+        const modalEliminar = document.getElementById('modalEliminar');
+        const mensajeEliminar = document.getElementById('mensajeEliminar');
+        const btnConfirmarEliminar = document.getElementById('btnConfirmarEliminar');
+        const btnCancelarEliminar = document.getElementById('btnCancelarEliminar');
+
+        document.querySelectorAll('.btn-eliminar-medicamento').forEach(enlace => {
+            enlace.addEventListener('click', (e) => {
+                e.preventDefault();
+                const nombre = enlace.dataset.nombre || 'este medicamento';
+                const codigo = enlace.dataset.codigo || '';
+                mensajeEliminar.textContent = `¿Seguro que lo quieres eliminar? (${nombre} - ${codigo})`;
+                btnConfirmarEliminar.href = enlace.getAttribute('href');
+                modalEliminar.style.display = 'flex';
+            });
+        });
+
+        btnCancelarEliminar.addEventListener('click', () => {
+            modalEliminar.style.display = 'none';
+            btnConfirmarEliminar.href = '#';
+        });
+
+        modalEliminar.addEventListener('click', (e) => {
+            if (e.target === modalEliminar) {
+                modalEliminar.style.display = 'none';
+                btnConfirmarEliminar.href = '#';
+            }
+        });
+
         const dropdowns = document.querySelectorAll('.dropdown-toggle');
         dropdowns.forEach(dropdown => {
             dropdown.addEventListener('click', function() {
