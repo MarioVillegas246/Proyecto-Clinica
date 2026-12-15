@@ -50,13 +50,9 @@ try {
         <!-- Barra Superior -->
         <header class="top-navbar" style="justify-content: flex-end; padding: 15px 32px; border-bottom: none; background: transparent;">
             <div class="top-actions">
-                <?php if (isset($_SESSION['rol']) && $_SESSION['rol'] === 'admin'): ?>
-                    <a href="Registro_usuario.php" class="btn-admin">
-                        <span>➕ Añadir Usuario</span>
-                    </a>
-                <?php endif; ?>
+              
 
-                <span class="role-badge">👤 <?= $rolActual ?></span>
+               
             </div>
         </header>
 
@@ -86,7 +82,7 @@ try {
                 </div>
 
                 <!-- Formulario de Edición -->
-                <form action="../../backend/controllers/actualizar_medicamento.php" method="POST">
+                <form action="inventario.php" method="POST">
                     
                     <div class="hoja-campo" style="margin-bottom: 16px;">
                         <label for="codigo_medicamento" style="font-weight: 500; color: #1e293b; margin-bottom: 6px; display: block;">Código del Medicamento:</label>
