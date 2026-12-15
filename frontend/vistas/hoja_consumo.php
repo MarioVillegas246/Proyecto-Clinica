@@ -3,12 +3,17 @@ session_start();
 // Conexión directa a PostgreSQL
 require_once __DIR__ . '/../../backend/config/conexionposgres.php';
 
+$db = $conexion ?? ($pdo ?? null);
 $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 
 // Consultar el inventario completo ordenado por código (incluyendo el stock)
 try {
-    $stmtInv = $conexion->query("SELECT codigo_medicamento, nombre, precio, stock FROM public.medicamentos ORDER BY codigo_medicamento ASC");
-    $inventarioDB = $stmtInv->fetchAll(PDO::FETCH_ASSOC);
+    if ($db instanceof PDO) {
+        $stmtInv = $db->query("SELECT codigo_medicamento, nombre, precio, stock FROM medicamentos ORDER BY codigo_medicamento ASC");
+        $inventarioDB = $stmtInv->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        $inventarioDB = [];
+    }
 } catch (Exception $e) {
     $inventarioDB = [];
 }
@@ -168,7 +173,6 @@ try {
     </div>
 
     <script>
-        // Inventario directo inyectado desde la BD de PostgreSQL
         const inventarioClinica = <?= json_encode($inventarioDB, JSON_UNESCAPED_UNICODE); ?>;
 
         const cuerpoConsumo = document.getElementById('cuerpoConsumo');
@@ -176,6 +180,7 @@ try {
         const claveInput = document.getElementById('clave_item');
         const nombreItemInput = document.getElementById('item_nombre');
         const precioItemInput = document.getElementById('item_precio');
+        const cantidadInput = document.getElementById('item_cantidad');
         const estadoItemEl = document.getElementById('estadoItem');
         const fechaHojaInput = document.getElementById('fecha_hoja');
 
@@ -183,14 +188,48 @@ try {
         let productoActualStock = 0;
         let pdfGeneradoBlobUrl = null;
         let pdfGeneradoDoc = null;
+        let cerrandoCuentaEnProceso = false;
 
-        // Poner la fecha actual de la computadora en automático al cargar
         const hoy = new Date().toISOString().split('T')[0];
         fechaHojaInput.value = hoy;
 
-        // Limpiar toda la hoja de consumo para registrar un paciente nuevo
+        function cantidadYaEnTabla(codigo) {
+            const target = codigo.trim().toUpperCase();
+            let total = 0;
+            cuerpoConsumo.querySelectorAll('tr').forEach(fila => {
+                const codFila = (fila.dataset.codigo || '').toUpperCase();
+                const cantFila = parseInt(fila.dataset.cantidad || '0', 10) || 0;
+                if (codFila === target) {
+                    total += cantFila;
+                }
+            });
+            return total;
+        }
+
+        function validarCantidadContraStock(mostrarAvisoEnLinea = true) {
+            const codigo = claveInput.value.trim().toUpperCase();
+            if (!codigo || productoActualStock <= 0) return true;
+
+            const cantidad = parseInt(cantidadInput.value, 10) || 0;
+            const yaAgregado = cantidadYaEnTabla(codigo);
+            const disponibleReal = Math.max(0, productoActualStock - yaAgregado);
+
+            if (cantidad > disponibleReal) {
+                if (mostrarAvisoEnLinea) {
+                    estadoItemEl.textContent = 'Medicamento insuficiente';
+                    estadoItemEl.style.color = '#e74c3c';
+                }
+                return false;
+            }
+
+            if (mostrarAvisoEnLinea && nombreItemInput.value.trim() !== '') {
+                estadoItemEl.textContent = `✓ Encontrado: ${nombreItemInput.value.trim()} (Stock disponible: ${disponibleReal})`;
+                estadoItemEl.style.color = '#27ae60';
+            }
+            return true;
+        }
+
         function limpiarFormularioParaNuevoPaciente() {
-            // Datos del paciente
             const numPacienteInput = document.getElementById('numero_paciente');
             numPacienteInput.value = '';
             document.getElementById('nombre').value = '';
@@ -199,25 +238,20 @@ try {
             document.getElementById('cama').value = '';
             document.getElementById('estadoPaciente').textContent = '';
 
-            // Fecha actual
-            const fechaActual = new Date().toISOString().split('T')[0];
-            fechaHojaInput.value = fechaActual;
+            fechaHojaInput.value = new Date().toISOString().split('T')[0];
 
-            // Campos de medicamento / material
             claveInput.value = '';
             nombreItemInput.value = '';
             precioItemInput.value = '';
-            document.getElementById('item_cantidad').value = '1';
+            cantidadInput.value = '1';
             document.getElementById('item_obs').value = '';
             estadoItemEl.textContent = '';
             productoActualStock = 0;
 
-            // Vaciar tabla y reiniciar total
             cuerpoConsumo.innerHTML = '';
             totalGeneral = 0;
             totalCuentaEl.textContent = '0.00';
 
-            // Liberar referencia del PDF anterior
             if (pdfGeneradoBlobUrl) {
                 URL.revokeObjectURL(pdfGeneradoBlobUrl);
                 pdfGeneradoBlobUrl = null;
@@ -227,7 +261,6 @@ try {
             numPacienteInput.focus();
         }
 
-        // Función para restaurar la estructura base del modal
         function restaurarBotonesBaseModal() {
             const buttonsEl = document.getElementById('modalButtons');
             buttonsEl.innerHTML = `
@@ -236,7 +269,6 @@ try {
             `;
         }
 
-        // Función para mostrar la ventana modal personalizada
         function mostrarModal(titulo, mensaje, esConfirmacion = false, callback = null) {
             restaurarBotonesBaseModal();
 
@@ -277,7 +309,6 @@ try {
             }
         }
 
-        // Buscar producto localmente al escribir el código del inventario
         function buscarProductoPorCodigo() {
             const codigoBuscado = claveInput.value.trim().toUpperCase();
 
@@ -286,32 +317,46 @@ try {
                 precioItemInput.value = '';
                 productoActualStock = 0;
                 estadoItemEl.textContent = '';
-                return;
+                return null;
             }
 
             const productoEncontrado = inventarioClinica.find(item =>
-                item.codigo_medicamento && item.codigo_medicamento.toUpperCase() === codigoBuscado
+                item.codigo_medicamento && String(item.codigo_medicamento).trim().toUpperCase() === codigoBuscado
             );
 
             if (productoEncontrado) {
                 nombreItemInput.value = productoEncontrado.nombre;
                 precioItemInput.value = Number(productoEncontrado.precio).toFixed(2);
                 productoActualStock = parseInt(productoEncontrado.stock, 10) || 0;
-                estadoItemEl.textContent = `✓ Encontrado: ${productoEncontrado.nombre} (Stock: ${productoActualStock})`;
+                const enTabla = cantidadYaEnTabla(codigoBuscado);
+                const disponibleReal = Math.max(0, productoActualStock - enTabla);
+                estadoItemEl.textContent = `✓ Encontrado: ${productoEncontrado.nombre} (Stock disponible: ${disponibleReal})`;
                 estadoItemEl.style.color = '#27ae60';
+                validarCantidadContraStock(true);
+                return productoEncontrado;
             } else {
                 nombreItemInput.value = '';
                 precioItemInput.value = '';
                 productoActualStock = 0;
                 estadoItemEl.textContent = 'Código no encontrado en el inventario.';
                 estadoItemEl.style.color = '#e74c3c';
+                return null;
             }
         }
 
         claveInput.addEventListener('input', buscarProductoPorCodigo);
         claveInput.addEventListener('change', buscarProductoPorCodigo);
+        claveInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                buscarProductoPorCodigo();
+                cantidadInput.focus();
+            }
+        });
 
-        // Recalcular el total general sumando los subtotales de la tabla
+        cantidadInput.addEventListener('input', () => validarCantidadContraStock(true));
+        cantidadInput.addEventListener('change', () => validarCantidadContraStock(true));
+
         function recalcularTotal() {
             let suma = 0;
             cuerpoConsumo.querySelectorAll('tr').forEach(fila => {
@@ -321,28 +366,30 @@ try {
             totalCuentaEl.textContent = suma.toFixed(2);
         }
 
-        // Agregar ítem a la tabla de consumo y acumular la suma en automático
         document.getElementById('btnAgregarItem').addEventListener('click', () => {
             const codigo = claveInput.value.trim().toUpperCase();
+            const producto = buscarProductoPorCodigo();
             const nombre = nombreItemInput.value.trim();
             const precio = parseFloat(precioItemInput.value);
-            const cantidad = parseFloat(document.getElementById('item_cantidad').value);
+            const cantidad = parseInt(cantidadInput.value, 10);
             const obs = document.getElementById('item_obs').value.trim();
             const fecha = fechaHojaInput.value || hoy;
 
-            if (!codigo || !nombre || isNaN(precio) || isNaN(cantidad) || cantidad <= 0) {
-                mostrarModal('Datos incompletos', 'Ingresa un código de inventario válido y una cantidad mayor a 0.');
+            if (!codigo || !producto || !nombre || isNaN(precio) || isNaN(cantidad) || cantidad <= 0) {
+                mostrarModal('Datos incompletos', 'Ingresa un código válido del inventario y una cantidad mayor a 0.');
                 return;
             }
 
-            if (cantidad > productoActualStock) {
-                mostrarModal('Stock Insuficiente', `Cantidad de medicamento insuficiente. Solo tienes ${productoActualStock} unidades disponibles en almacén.`);
+            if (!validarCantidadContraStock(true)) {
+                mostrarModal('Medicamento insuficiente', 'Medicamento insuficiente');
                 return;
             }
 
             const subtotal = cantidad * precio;
             const tr = document.createElement('tr');
-            tr.dataset.subtotal = subtotal;
+            tr.dataset.codigo = codigo;
+            tr.dataset.cantidad = String(cantidad);
+            tr.dataset.subtotal = String(subtotal);
 
             tr.innerHTML = `
                 <td>${fecha}</td>
@@ -360,6 +407,7 @@ try {
                     if (confirmado) {
                         tr.remove();
                         recalcularTotal();
+                        buscarProductoPorCodigo();
                     }
                 });
             });
@@ -367,11 +415,10 @@ try {
             cuerpoConsumo.appendChild(tr);
             recalcularTotal();
 
-            // Limpiar campos para el siguiente registro
             claveInput.value = '';
             nombreItemInput.value = '';
             precioItemInput.value = '';
-            document.getElementById('item_cantidad').value = '1';
+            cantidadInput.value = '1';
             document.getElementById('item_obs').value = '';
             estadoItemEl.textContent = '';
             productoActualStock = 0;
@@ -397,7 +444,6 @@ try {
             const thEliminar = hojaElemento.querySelector('th:last-child');
             const tdsEliminar = hojaElemento.querySelectorAll('td:last-child');
 
-            // Ocultar controles y columna "Eliminar" para capturar una imagen limpia
             botonesOcultar.forEach(el => {
                 el.dataset.prevDisplay = el.style.display;
                 el.style.display = 'none';
@@ -446,7 +492,6 @@ try {
                 }
                 pdfGeneradoBlobUrl = URL.createObjectURL(blob);
             } finally {
-                // Restaurar controles y columna "Eliminar"
                 botonesOcultar.forEach(el => {
                     el.style.display = el.dataset.prevDisplay || '';
                 });
@@ -455,11 +500,65 @@ try {
             }
         }
 
-        function cerrarModalYLimpiarCuenta() {
+        function obtenerItemsConsumoTabla() {
+            const items = [];
+            cuerpoConsumo.querySelectorAll('tr').forEach(fila => {
+                const codigo = (fila.dataset.codigo || '').trim().toUpperCase();
+                const cantidad = parseInt(fila.dataset.cantidad || '0', 10) || 0;
+                if (codigo && cantidad > 0) {
+                    items.push({ codigo, cantidad });
+                }
+            });
+            return items;
+        }
+
+        async function descontarStockEnAlmacen(items) {
+            const resp = await fetch('../../backend/controllers/descontar_stock.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ items })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok) {
+                throw new Error(data.mensaje || 'No se pudo actualizar el stock en almacén.');
+            }
+            return data.stocks || {};
+        }
+
+        function sincronizarInventarioLocal(stocksActualizados) {
+            Object.entries(stocksActualizados).forEach(([codigo, nuevoStock]) => {
+                const item = inventarioClinica.find(
+                    prod => prod.codigo_medicamento && String(prod.codigo_medicamento).trim().toUpperCase() === codigo.toUpperCase()
+                );
+                if (item) {
+                    item.stock = nuevoStock;
+                }
+            });
+        }
+
+        async function cerrarModalYDescontarStock() {
+            if (cerrandoCuentaEnProceso) return;
+            cerrandoCuentaEnProceso = true;
+
             const modal = document.getElementById('customModal');
-            modal.style.display = 'none';
-            modal.onclick = null;
-            limpiarFormularioParaNuevoPaciente();
+            const itemsConsumidos = obtenerItemsConsumoTabla();
+
+            try {
+                if (itemsConsumidos.length > 0) {
+                    const stocksActualizados = await descontarStockEnAlmacen(itemsConsumidos);
+                    sincronizarInventarioLocal(stocksActualizados);
+                }
+                modal.style.display = 'none';
+                modal.onclick = null;
+                limpiarFormularioParaNuevoPaciente();
+            } catch (error) {
+                console.error(error);
+                modal.style.display = 'none';
+                modal.onclick = null;
+                mostrarModal('Medicamento insuficiente', error.message || 'Medicamento insuficiente');
+            } finally {
+                cerrandoCuentaEnProceso = false;
+            }
         }
 
         function mostrarModalImprimirDescargar() {
@@ -479,10 +578,9 @@ try {
 
             modal.style.display = 'flex';
 
-            // También limpiar si hace clic en el fondo oscuro para cerrar la ventana emergente
             modal.onclick = (e) => {
                 if (e.target === modal) {
-                    cerrarModalYLimpiarCuenta();
+                    cerrarModalYDescontarStock();
                 }
             };
 
@@ -505,11 +603,10 @@ try {
             };
 
             document.getElementById('btnCerrarPdf').onclick = () => {
-                cerrarModalYLimpiarCuenta();
+                cerrarModalYDescontarStock();
             };
         }
 
-        // Botón generar cuenta -> crea PDF tipo imagen y pregunta Imprimir o Descargar
         document.getElementById('btnGenerarCuenta').addEventListener('click', async () => {
             const numeroPaciente = document.getElementById('numero_paciente').value.trim();
 
@@ -539,7 +636,6 @@ try {
             }
         });
 
-        // Scripts para el funcionamiento del menú desplegable y móvil en el sidebar
         const dropdowns = document.querySelectorAll('.dropdown-toggle');
         dropdowns.forEach(dropdown => {
             dropdown.addEventListener('click', function() {

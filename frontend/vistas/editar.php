@@ -143,10 +143,7 @@ try {
                     </div>
                 </div>
 
-                <!-- Enlace de Regresar -->
-                <div style="margin-bottom: 20px;">
-                    <a href="inventario.php" class="regresar">← Regresar al inventario</a>
-                </div>
+            
 
                 <?php if ($errorMsg !== ''): ?>
                     <div style="background: #fee2e2; color: #991b1b; padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 14px;">
