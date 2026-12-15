@@ -184,6 +184,49 @@ try {
         let pdfGeneradoBlobUrl = null;
         let pdfGeneradoDoc = null;
 
+        // Poner la fecha actual de la computadora en automático al cargar
+        const hoy = new Date().toISOString().split('T')[0];
+        fechaHojaInput.value = hoy;
+
+        // Limpiar toda la hoja de consumo para registrar un paciente nuevo
+        function limpiarFormularioParaNuevoPaciente() {
+            // Datos del paciente
+            const numPacienteInput = document.getElementById('numero_paciente');
+            numPacienteInput.value = '';
+            document.getElementById('nombre').value = '';
+            document.getElementById('edad').value = '';
+            document.getElementById('diagnostico').value = '';
+            document.getElementById('cama').value = '';
+            document.getElementById('estadoPaciente').textContent = '';
+
+            // Fecha actual
+            const fechaActual = new Date().toISOString().split('T')[0];
+            fechaHojaInput.value = fechaActual;
+
+            // Campos de medicamento / material
+            claveInput.value = '';
+            nombreItemInput.value = '';
+            precioItemInput.value = '';
+            document.getElementById('item_cantidad').value = '1';
+            document.getElementById('item_obs').value = '';
+            estadoItemEl.textContent = '';
+            productoActualStock = 0;
+
+            // Vaciar tabla y reiniciar total
+            cuerpoConsumo.innerHTML = '';
+            totalGeneral = 0;
+            totalCuentaEl.textContent = '0.00';
+
+            // Liberar referencia del PDF anterior
+            if (pdfGeneradoBlobUrl) {
+                URL.revokeObjectURL(pdfGeneradoBlobUrl);
+                pdfGeneradoBlobUrl = null;
+            }
+            pdfGeneradoDoc = null;
+
+            numPacienteInput.focus();
+        }
+
         // Función para restaurar la estructura base del modal
         function restaurarBotonesBaseModal() {
             const buttonsEl = document.getElementById('modalButtons');
@@ -203,6 +246,7 @@ try {
             const btnOk = document.getElementById('modalBtnOk');
             const btnCancel = document.getElementById('modalBtnCancel');
 
+            modal.onclick = null;
             titleEl.textContent = titulo;
             msgEl.textContent = mensaje;
             modal.style.display = 'flex';
@@ -232,10 +276,6 @@ try {
                 };
             }
         }
-
-        // Poner la fecha actual de la computadora en automático al cargar
-        const hoy = new Date().toISOString().split('T')[0];
-        fechaHojaInput.value = hoy;
 
         // Buscar producto localmente al escribir el código del inventario
         function buscarProductoPorCodigo() {
@@ -415,6 +455,13 @@ try {
             }
         }
 
+        function cerrarModalYLimpiarCuenta() {
+            const modal = document.getElementById('customModal');
+            modal.style.display = 'none';
+            modal.onclick = null;
+            limpiarFormularioParaNuevoPaciente();
+        }
+
         function mostrarModalImprimirDescargar() {
             const modal = document.getElementById('customModal');
             const titleEl = document.getElementById('modalTitle');
@@ -432,6 +479,13 @@ try {
 
             modal.style.display = 'flex';
 
+            // También limpiar si hace clic en el fondo oscuro para cerrar la ventana emergente
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    cerrarModalYLimpiarCuenta();
+                }
+            };
+
             document.getElementById('btnImprimirPdf').onclick = () => {
                 if (!pdfGeneradoBlobUrl) return;
                 const ventanaPdf = window.open(pdfGeneradoBlobUrl, '_blank');
@@ -441,7 +495,7 @@ try {
                         ventanaPdf.print();
                     });
                 } else {
-                    mostrarModal('Ventana bloqueada', 'Permite las ventanas emergentes en tu navegador para abrir el PDF e imprimirlo.');
+                    alert('Permite las ventanas emergentes en tu navegador para abrir el PDF e imprimirlo.');
                 }
             };
 
@@ -451,7 +505,7 @@ try {
             };
 
             document.getElementById('btnCerrarPdf').onclick = () => {
-                modal.style.display = 'none';
+                cerrarModalYLimpiarCuenta();
             };
         }
 
@@ -511,4 +565,3 @@ try {
     </script>
 </body>
 </html>
-
