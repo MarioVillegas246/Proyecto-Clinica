@@ -6,7 +6,47 @@ require_once __DIR__ . '/../../backend/config/conexionposgres.php';
 $db = $conexion ?? ($pdo ?? null);
 $rolActual = htmlspecialchars(ucfirst($_SESSION['rol'] ?? 'Recepción'));
 
-// Si llega una petición AJAX para descontar stock al cerrar el modal
+// 1. Buscar paciente por número/ID desde AJAX
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && (($_GET['accion'] ?? '') === 'buscar_paciente')) {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $numPaciente = trim((string) ($_GET['numero_paciente'] ?? ''));
+    if ($numPaciente === '') {
+        echo json_encode(['ok' => false, 'mensaje' => 'Ingresa un número de paciente.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    try {
+        if (!$db instanceof PDO) {
+            throw new RuntimeException('No hay conexión a la base de datos.');
+        }
+
+        $stmtPac = $db->prepare(
+            "SELECT id, numero_paciente, nombre_paciente, edad, diagnostico, cama, fecha
+             FROM public.pacientes
+             WHERE UPPER(TRIM(numero_paciente)) = UPPER(:num)
+             LIMIT 1"
+        );
+        $stmtPac->execute([':num' => $numPaciente]);
+        $paciente = $stmtPac->fetch(PDO::FETCH_ASSOC);
+
+        if (!$paciente) {
+            echo json_encode(['ok' => false, 'mensaje' => 'Paciente no encontrado.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        echo json_encode([
+            'ok' => true,
+            'paciente' => $paciente
+        ], JSON_UNESCAPED_UNICODE);
+    } catch (Throwable $e) {
+        http_response_code(500);
+        echo json_encode(['ok' => false, 'mensaje' => 'Error al consultar paciente: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    }
+    exit;
+}
+
+// 2. Descontar stock al cerrar la ventana emergente de cuenta
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['accion'] ?? '') === 'descontar_stock')) {
     header('Content-Type: application/json; charset=utf-8');
 
@@ -107,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['accion'] ?? '') === 'desc
     exit;
 }
 
-// Consultar el inventario completo ordenado por código (incluyendo el stock)
+// 3. Consultar el inventario completo ordenado por código (incluyendo el stock)
 try {
     if ($db instanceof PDO) {
         $stmtInv = $db->query("SELECT codigo_medicamento, nombre, precio, stock FROM medicamentos ORDER BY codigo_medicamento ASC");
@@ -174,7 +214,7 @@ try {
                 <div class="hoja-fila-buscar">
                     <div class="hoja-campo">
                         <label for="numero_paciente">Número de paciente</label>
-                        <input type="text" id="numero_paciente">
+                        <input type="text" id="numero_paciente" placeholder="Ej. 165">
                     </div>
                     <button type="button" id="btnBuscarPaciente" class="hoja-btn hoja-btn-primario">
                         Buscar paciente
@@ -278,6 +318,13 @@ try {
 
         const cuerpoConsumo = document.getElementById('cuerpoConsumo');
         const totalCuentaEl = document.getElementById('totalCuenta');
+        const numPacienteInput = document.getElementById('numero_paciente');
+        const nombrePacienteInput = document.getElementById('nombre');
+        const edadPacienteInput = document.getElementById('edad');
+        const diagnosticoPacienteInput = document.getElementById('diagnostico');
+        const camaPacienteInput = document.getElementById('cama');
+        const estadoPacienteEl = document.getElementById('estadoPaciente');
+
         const claveInput = document.getElementById('clave_item');
         const nombreItemInput = document.getElementById('item_nombre');
         const precioItemInput = document.getElementById('item_precio');
@@ -290,9 +337,71 @@ try {
         let pdfGeneradoBlobUrl = null;
         let pdfGeneradoDoc = null;
         let cerrandoCuentaEnProceso = false;
+        let timerBuscarPaciente = null;
 
         const hoy = new Date().toISOString().split('T')[0];
         fechaHojaInput.value = hoy;
+
+        function limpiarCamposPaciente() {
+            nombrePacienteInput.value = '';
+            edadPacienteInput.value = '';
+            diagnosticoPacienteInput.value = '';
+            camaPacienteInput.value = '';
+        }
+
+        async function buscarPacienteAutomatico() {
+            const numero = numPacienteInput.value.trim();
+            if (!numero) {
+                limpiarCamposPaciente();
+                estadoPacienteEl.textContent = '';
+                return;
+            }
+
+            estadoPacienteEl.textContent = 'Buscando...';
+            estadoPacienteEl.style.color = '#64748b';
+
+            try {
+                const url = `hoja_consumo.php?accion=buscar_paciente&numero_paciente=${encodeURIComponent(numero)}`;
+                const resp = await fetch(url);
+                const data = await resp.json();
+
+                if (data.ok && data.paciente) {
+                    nombrePacienteInput.value = data.paciente.nombre_paciente || '';
+                    edadPacienteInput.value = data.paciente.edad !== undefined && data.paciente.edad !== null ? String(data.paciente.edad) : '';
+                    diagnosticoPacienteInput.value = data.paciente.diagnostico || '';
+                    camaPacienteInput.value = data.paciente.cama || '';
+                    if (data.paciente.fecha) {
+                        fechaHojaInput.value = String(data.paciente.fecha).slice(0, 10);
+                    }
+                    estadoPacienteEl.textContent = '✓ Paciente cargado';
+                    estadoPacienteEl.style.color = '#27ae60';
+                } else {
+                    limpiarCamposPaciente();
+                    estadoPacienteEl.textContent = data.mensaje || 'Paciente no encontrado';
+                    estadoPacienteEl.style.color = '#e74c3c';
+                }
+            } catch (err) {
+                console.error(err);
+                estadoPacienteEl.textContent = 'Error al buscar paciente';
+                estadoPacienteEl.style.color = '#e74c3c';
+            }
+        }
+
+        document.getElementById('btnBuscarPaciente').addEventListener('click', buscarPacienteAutomatico);
+
+        numPacienteInput.addEventListener('input', () => {
+            clearTimeout(timerBuscarPaciente);
+            timerBuscarPaciente = setTimeout(buscarPacienteAutomatico, 250);
+        });
+
+        numPacienteInput.addEventListener('change', buscarPacienteAutomatico);
+        numPacienteInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                clearTimeout(timerBuscarPaciente);
+                buscarPacienteAutomatico();
+            }
+        });
 
         function cantidadYaEnTabla(codigo) {
             const target = codigo.trim().toUpperCase();
@@ -331,13 +440,9 @@ try {
         }
 
         function limpiarFormularioParaNuevoPaciente() {
-            const numPacienteInput = document.getElementById('numero_paciente');
             numPacienteInput.value = '';
-            document.getElementById('nombre').value = '';
-            document.getElementById('edad').value = '';
-            document.getElementById('diagnostico').value = '';
-            document.getElementById('cama').value = '';
-            document.getElementById('estadoPaciente').textContent = '';
+            limpiarCamposPaciente();
+            estadoPacienteEl.textContent = '';
 
             fechaHojaInput.value = new Date().toISOString().split('T')[0];
 
@@ -527,7 +632,7 @@ try {
         });
 
         function obtenerNombreArchivoCuenta() {
-            const numPaciente = (document.getElementById('numero_paciente').value.trim() || 'paciente')
+            const numPaciente = (numPacienteInput.value.trim() || 'paciente')
                 .replace(/[^a-zA-Z0-9_-]/g, '_');
             const fecha = fechaHojaInput.value || hoy;
             return `Cuenta_${numPaciente}_${fecha}.pdf`;
@@ -721,7 +826,7 @@ try {
         }
 
         document.getElementById('btnGenerarCuenta').addEventListener('click', async () => {
-            const numeroPaciente = document.getElementById('numero_paciente').value.trim();
+            const numeroPaciente = numPacienteInput.value.trim();
 
             if (!numeroPaciente) {
                 mostrarModal('Paciente requerido', 'Ingresa el número de paciente.');
